@@ -1683,4 +1683,8 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_The_driver_got_flips_without_usable_pacing_info)] = "驱动程序在没有可用节奏控制信息的情况下完成了翻转。";
     table[static_cast<int>(LK::UI_The_driver_has_no_pacing_config_for_the_swapchain)] = "驱动程序没有针对交换链的节奏控制配置。";
     table[static_cast<int>(LK::UI_The_driver_hasn_t_reported_on_the_flips_yet)] = "驱动程序尚未报告翻转情况。";
+    table[static_cast<int>(LK::UI_FPS_3)] = "FPS：";
+    table[static_cast<int>(LK::UI_Hide_API)] = "隐藏 API";
+    table[static_cast<int>(LK::UI_Hide_API_in_front_of_the_FPS_row)] = "在 FPS 行前隐藏 API";
+    table[static_cast<int>(LK::UI_Hide_Upscaler)] = "隐藏超分辨率";
 }

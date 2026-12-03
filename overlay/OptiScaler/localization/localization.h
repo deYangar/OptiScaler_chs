@@ -1665,6 +1665,10 @@ enum class LK {
     UI_The_driver_got_flips_without_usable_pacing_info,
     UI_The_driver_has_no_pacing_config_for_the_swapchain,
     UI_The_driver_hasn_t_reported_on_the_flips_yet,
+    UI_FPS_3,
+    UI_Hide_API,
+    UI_Hide_API_in_front_of_the_FPS_row,
+    UI_Hide_Upscaler,
     COUNT
 };
 

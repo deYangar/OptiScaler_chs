@@ -1671,4 +1671,8 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_The_driver_got_flips_without_usable_pacing_info)] = "The driver got flips without usable pacing info.";
     table[static_cast<int>(LK::UI_The_driver_has_no_pacing_config_for_the_swapchain)] = "The driver has no pacing config for the swapchain.";
     table[static_cast<int>(LK::UI_The_driver_hasn_t_reported_on_the_flips_yet)] = "The driver hasn't reported on the flips yet.";
+    table[static_cast<int>(LK::UI_FPS_3)] = "FPS: ";
+    table[static_cast<int>(LK::UI_Hide_API)] = "Hide API";
+    table[static_cast<int>(LK::UI_Hide_API_in_front_of_the_FPS_row)] = "Hide API in front of the FPS row";
+    table[static_cast<int>(LK::UI_Hide_Upscaler)] = "Hide Upscaler";
 }

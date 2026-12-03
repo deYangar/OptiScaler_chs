@@ -1501,5 +1501,9 @@
  "Driver pacing: the driver doesn't pace the flips (%08X, status %u)": "UI_Driver_pacing_the_driver_doesn_t_pace_the_flips_08X_status_u",
  "The driver got flips without usable pacing info.": "UI_The_driver_got_flips_without_usable_pacing_info",
  "The driver has no pacing config for the swapchain.": "UI_The_driver_has_no_pacing_config_for_the_swapchain",
- "The driver hasn't reported on the flips yet.": "UI_The_driver_hasn_t_reported_on_the_flips_yet"
+ "The driver hasn't reported on the flips yet.": "UI_The_driver_hasn_t_reported_on_the_flips_yet",
+ "FPS: ": "UI_FPS_3",
+ "Hide API": "UI_Hide_API",
+ "Hide API in front of the FPS row": "UI_Hide_API_in_front_of_the_FPS_row",
+ "Hide Upscaler": "UI_Hide_Upscaler"
 }
