@@ -1,9 +1,6 @@
 [
- "OptiSharpen Parameters",
- "TAA Wide",
- "TAA Wide 12",
- "Punch 10",
- "Punch 15",
- "Change magnitude",
- "Reset OptiSharpen Values"
+ "FPS: ",
+ "Hide API",
+ "Hide API in front of the FPS row",
+ "Hide Upscaler"
 ]
