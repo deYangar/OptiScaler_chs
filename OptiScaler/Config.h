@@ -298,6 +298,7 @@ class Config
 
     // Logging
     CustomOptional<bool> LogToFile { false };
+    CustomOptional<bool> LogD3D12Dred { false };
     CustomOptional<bool> LogToConsole { false };
     CustomOptional<bool> LogToDebug { false };
     CustomOptional<bool> LogToNGX { false };
@@ -419,6 +420,8 @@ class Config
     CustomOptional<bool> FpsOverlayShowRatio { false };
     CustomOptional<bool> FpsOverlayCompactLabels { false };
     CustomOptional<bool> FpsOverlayHideAverages { false };
+    CustomOptional<bool> FpsOverlayHideApi { false };
+    CustomOptional<bool> FpsOverlayHideUpscaler { false };
     // Rows of the Custom overlay type in their order, comma separated keys, hidden ones start with -.
     // No value means the default overlay type's rows
     CustomOptional<std::string, NoDefault> FpsOverlayRows;

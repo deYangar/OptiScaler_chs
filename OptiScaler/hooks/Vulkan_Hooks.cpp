@@ -605,7 +605,7 @@ static VkResult hkvkCreateInstance(const VkInstanceCreateInfo* pCreateInfo, cons
 
     VkResult result;
     {
-        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+        ScopedSkipSpoofingThread skipSpoofingThread {};
         const bool previousCreatingInstance = State::Instance().creatingVulkanInstance;
         State::Instance().creatingVulkanInstance = true;
         result = o_vkCreateInstance(&localCreateInfo, pAllocator, pInstance);
@@ -650,6 +650,15 @@ VALIDATE_HOOK(hkvkDestroyInstance, PFN_vkDestroyInstance)
 static void hkvkDestroyInstance(VkInstance instance, const VkAllocationCallbacks* pAllocator)
 {
     UntrackInstance(instance);
+
+    if (instance != VK_NULL_HANDLE && State::Instance().VulkanInstance == instance)
+    {
+        LOG_DEBUG("Clearing destroyed State::Instance().VulkanInstance: {0:X}", (UINT64) instance);
+        State::Instance().VulkanInstance = VK_NULL_HANDLE;
+    }
+    if (instance != VK_NULL_HANDLE && _instance == instance)
+        _instance = VK_NULL_HANDLE;
+
     o_vkDestroyInstance(instance, pAllocator);
 }
 
@@ -786,6 +795,15 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
         _hookedDevices.insert((uint64_t) *pDevice);
     }
 
+    // The FG output should use the instance that owns the device from here on
+    if (result == VK_SUCCESS && !State::Instance().creatingD3DDevice && physicalDeviceInstance != VK_NULL_HANDLE &&
+        State::Instance().VulkanInstance != physicalDeviceInstance)
+    {
+        LOG_DEBUG("State::Instance().VulkanInstance {0:X} -> {1:X} (device owner)",
+                  (UINT64) State::Instance().VulkanInstance, (UINT64) physicalDeviceInstance);
+        State::Instance().VulkanInstance = physicalDeviceInstance;
+    }
+
     if (result == VK_SUCCESS && fg != nullptr)
     {
         fg->OnDeviceCreated(*pDevice);
@@ -812,7 +830,7 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
             }
         }
 
-        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+        ScopedSkipSpoofingThread skipSpoofingThread {};
 
         VkPhysicalDeviceIDProperties idProps {};
         idProps.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;

@@ -238,6 +238,14 @@ const std::vector<GameConfig> gameConfigs = {
         .defaults = { UseNtdllHooks = false },
     },
 
+    // Silver Palace
+    // Kernel hooks required for the Nvngx FG input: the ntdll hook stops seeing loads after the game's
+    // SilverPalaceClient-Win64-ShippingBase.dll starts, so nvngx.dll and sl.interposer.dll weren't caught
+    {
+        .ueExes = { "silverpalaceclient" },
+        .defaults = { UseNtdllHooks = false },
+    },
+
     // Zenless Zone Zero
     // IgnoreTagsWithoutHudlessForFG fixes flipped Unity MVs/Depth
     {
@@ -543,9 +551,12 @@ const std::vector<GameConfig> gameConfigs = {
     },
 
     // METRO 2033 Redux, METRO Last Light Redux
+    // SkipD3D11FeatureLevelElevation: the games create several D3D11 devices at startup and crashed after the
+    // elevated first one, they keep the levels they ask for. The D3D12 interop takes 11_0.
     {
         .exes = { "metro.exe" },
         .defaults = { DxgiSpoofing = false },
+        .quirks = { SkipD3D11FeatureLevelElevation },
     },
 
     // Kingdom Come: Deliverance II
