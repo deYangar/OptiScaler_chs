@@ -1,6 +1,6 @@
 [
- "FPS: ",
- "Hide API",
- "Hide API in front of the FPS row",
- "Hide Upscaler"
+ "Constant FPS##flipmeter",
+ "Constant %.0f FPS, paced by %s",
+ "the driver",
+ "Latency: %.1f ms"
 ]
