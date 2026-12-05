@@ -1669,6 +1669,10 @@ enum class LK {
     UI_Hide_API,
     UI_Hide_API_in_front_of_the_FPS_row,
     UI_Hide_Upscaler,
+    UI_Constant_FPS_flipmeter,
+    UI_Constant_0f_FPS_paced_by_s,
+    UI_the_driver,
+    UI_Latency_1f_ms,
     COUNT
 };
 

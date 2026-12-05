@@ -1675,4 +1675,8 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_Hide_API)] = "Hide API";
     table[static_cast<int>(LK::UI_Hide_API_in_front_of_the_FPS_row)] = "Hide API in front of the FPS row";
     table[static_cast<int>(LK::UI_Hide_Upscaler)] = "Hide Upscaler";
+    table[static_cast<int>(LK::UI_Constant_FPS_flipmeter)] = "Constant FPS##flipmeter";
+    table[static_cast<int>(LK::UI_Constant_0f_FPS_paced_by_s)] = "Constant %.0f FPS, paced by %s";
+    table[static_cast<int>(LK::UI_the_driver)] = "the driver";
+    table[static_cast<int>(LK::UI_Latency_1f_ms)] = "Latency: %.1f ms";
 }

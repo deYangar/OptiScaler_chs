@@ -1687,4 +1687,8 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Hide_API)] = "隐藏 API";
     table[static_cast<int>(LK::UI_Hide_API_in_front_of_the_FPS_row)] = "在 FPS 行前隐藏 API";
     table[static_cast<int>(LK::UI_Hide_Upscaler)] = "隐藏超分辨率";
+    table[static_cast<int>(LK::UI_Constant_FPS_flipmeter)] = "恒定 FPS##flipmeter";
+    table[static_cast<int>(LK::UI_Constant_0f_FPS_paced_by_s)] = "恒定 %.0f FPS，由 %s 控制节奏";
+    table[static_cast<int>(LK::UI_the_driver)] = "驱动程序";
+    table[static_cast<int>(LK::UI_Latency_1f_ms)] = "延迟：%.1f ms";
 }
