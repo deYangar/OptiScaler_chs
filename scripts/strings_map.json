@@ -1509,5 +1509,11 @@
  "Constant FPS##flipmeter": "UI_Constant_FPS_flipmeter",
  "Constant %.0f FPS, paced by %s": "UI_Constant_0f_FPS_paced_by_s",
  "the driver": "UI_the_driver",
- "Latency: %.1f ms": "UI_Latency_1f_ms"
+ "Latency: %.1f ms": "UI_Latency_1f_ms",
+ "The Vulkan driver has no frame pacing": "UI_The_Vulkan_driver_has_no_frame_pacing",
+ "Driver pacing: the driver doesn't pace the presents (%d)": "UI_Driver_pacing_the_driver_doesn_t_pace_the_presents_d",
+ "Needs a window covering the whole display": "UI_Needs_a_window_covering_the_whole_display",
+ "V-Sync is on, the display paces the frames instead of the driver": "UI_V_Sync_is_on_the_display_paces_the_frames_instead_of_the_dri",
+ "The swapchain's present mode is FIFO, turn V-Sync off in the game": "UI_The_swapchain_s_present_mode_is_FIFO_turn_V_Sync_off_in_the_",
+ "The driver rejected the config: %d, status %u": "UI_The_driver_rejected_the_config_d_status_u"
 }

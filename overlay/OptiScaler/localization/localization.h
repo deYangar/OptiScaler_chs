@@ -1673,6 +1673,12 @@ enum class LK {
     UI_Constant_0f_FPS_paced_by_s,
     UI_the_driver,
     UI_Latency_1f_ms,
+    UI_The_Vulkan_driver_has_no_frame_pacing,
+    UI_Driver_pacing_the_driver_doesn_t_pace_the_presents_d,
+    UI_Needs_a_window_covering_the_whole_display,
+    UI_V_Sync_is_on_the_display_paces_the_frames_instead_of_the_dri,
+    UI_The_swapchain_s_present_mode_is_FIFO_turn_V_Sync_off_in_the_,
+    UI_The_driver_rejected_the_config_d_status_u,
     COUNT
 };
 

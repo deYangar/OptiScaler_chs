@@ -1691,4 +1691,10 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Constant_0f_FPS_paced_by_s)] = "恒定 %.0f FPS，由 %s 控制节奏";
     table[static_cast<int>(LK::UI_the_driver)] = "驱动程序";
     table[static_cast<int>(LK::UI_Latency_1f_ms)] = "延迟：%.1f ms";
+    table[static_cast<int>(LK::UI_The_Vulkan_driver_has_no_frame_pacing)] = "Vulkan 驱动没有帧节奏控制";
+    table[static_cast<int>(LK::UI_Driver_pacing_the_driver_doesn_t_pace_the_presents_d)] = "驱动节奏控制：驱动不会对呈现进行节奏控制（%d）";
+    table[static_cast<int>(LK::UI_Needs_a_window_covering_the_whole_display)] = "需要一个覆盖整个显示器的窗口";
+    table[static_cast<int>(LK::UI_V_Sync_is_on_the_display_paces_the_frames_instead_of_the_dri)] = "垂直同步已开启，显示器代替驱动对帧进行节奏控制";
+    table[static_cast<int>(LK::UI_The_swapchain_s_present_mode_is_FIFO_turn_V_Sync_off_in_the_)] = "交换链的呈现模式为 FIFO，请在游戏中关闭垂直同步";
+    table[static_cast<int>(LK::UI_The_driver_rejected_the_config_d_status_u)] = "驱动拒绝了该配置：%d，状态 %u";
 }

@@ -1679,4 +1679,10 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_Constant_0f_FPS_paced_by_s)] = "Constant %.0f FPS, paced by %s";
     table[static_cast<int>(LK::UI_the_driver)] = "the driver";
     table[static_cast<int>(LK::UI_Latency_1f_ms)] = "Latency: %.1f ms";
+    table[static_cast<int>(LK::UI_The_Vulkan_driver_has_no_frame_pacing)] = "The Vulkan driver has no frame pacing";
+    table[static_cast<int>(LK::UI_Driver_pacing_the_driver_doesn_t_pace_the_presents_d)] = "Driver pacing: the driver doesn't pace the presents (%d)";
+    table[static_cast<int>(LK::UI_Needs_a_window_covering_the_whole_display)] = "Needs a window covering the whole display";
+    table[static_cast<int>(LK::UI_V_Sync_is_on_the_display_paces_the_frames_instead_of_the_dri)] = "V-Sync is on, the display paces the frames instead of the driver";
+    table[static_cast<int>(LK::UI_The_swapchain_s_present_mode_is_FIFO_turn_V_Sync_off_in_the_)] = "The swapchain's present mode is FIFO, turn V-Sync off in the game";
+    table[static_cast<int>(LK::UI_The_driver_rejected_the_config_d_status_u)] = "The driver rejected the config: %d, status %u";
 }
