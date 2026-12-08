@@ -3,6 +3,7 @@
 #include "ConstantRatePlan.h"
 
 #include <Util.h>
+#include <OwnedMutex.h>
 #include <low_latency/input/input_common.h>
 #include <hooks/Amdxc64_Hooks.h>
 #include <misc/IdentifyGpu.h>
@@ -671,6 +672,9 @@ HRESULT FlipMeterSwapChain::PresentFrames(UINT syncInterval, UINT flags,
                                             : _real1->Present1(syncInterval, flags, presentParameters);
     }
 
+    // Before anything of this present changes, the game's thread doesn't always wait for the presenter
+    HandleSentMessages();
+
     const auto now = QpcNow();
 
     if (_lastGamePresentQpc != 0)
@@ -766,10 +770,38 @@ HRESULT FlipMeterSwapChain::PresentFrames(UINT syncInterval, UINT flags,
     frame.readyValue = readyValue;
     frame.queuedQpc = QpcNow();
 
+    bool presentInline;
+
     {
         std::scoped_lock lock(_presenterMutex);
+
+        // Only a plain frame, the paced ones would hold the game. Its real present can take the FG mutex.
+        presentInline = _inlineFgMutex != nullptr && frame.generated == 0 && !frame.metered && !frame.cpuPaced &&
+                        !_inlineFgMutex->isLockedByThisThread() && _queued.empty() && !_stopPresenter;
+
+        if (_inlineFgMutex != nullptr && !presentInline)
+            LOG_INFO("Not presenting inline, the presenter takes it");
+
+        _inlineFgMutex = nullptr;
+        _presentingInline = presentInline;
         _queued.push_back(frame);
         _setBusy[_set]++;
+    }
+
+    // Queued like the others, PresentQueued reads the queue
+    if (presentInline)
+    {
+        _lastResult = PresentQueued(frame);
+
+        {
+            std::scoped_lock lock(_presenterMutex);
+            _queued.pop_front();
+            _setBusy[frame.set]--;
+            _setReleased[frame.set] = _presenterCopies.value;
+            _presentingInline = false;
+        }
+
+        LOG_INFO("Presented inline: {:X}", (UINT) _lastResult.load());
     }
 
     _presenterCv.notify_all();
@@ -805,7 +837,7 @@ void FlipMeterSwapChain::PresenterLoop()
 
         {
             std::unique_lock lock(_presenterMutex);
-            _presenterCv.wait(lock, [this] { return _stopPresenter || !_queued.empty(); });
+            _presenterCv.wait(lock, [this] { return _stopPresenter || (!_queued.empty() && !_presentingInline); });
 
             if (_stopPresenter)
                 return;
@@ -1064,7 +1096,9 @@ HRESULT FlipMeterSwapChain::PresentQueued(const QueuedFrame& frame)
             info.flags = (grouped ? groupRestart : frame.discontinuity) ? AmdExtFlipMeterPresent_Discontinuity : 0;
 
             UINT32 status = AmdExtFlipMeterStatus_NotAvailable;
+            _inRealPresent = true;
             const auto meterResult = _flipMeter->Present(target.Get(), &info, &status);
+            _inRealPresent = false;
 
             // Every flip reports one, a changed status is enough for the log
             const bool resultChanged = _presentResult.exchange(meterResult) != meterResult;
@@ -1085,7 +1119,9 @@ HRESULT FlipMeterSwapChain::PresentQueued(const QueuedFrame& frame)
         if (frame.generated > 0)
             InputCommon::fg_frame_type(isGenerated);
 
+        _inRealPresent = true;
         result = _real->Present(frame.syncInterval, frame.flags);
+        _inRealPresent = false;
 
         // Where the driver put the group's frames: the frame statistics are of a present one or two back, its count
         // is what GetLastPresentCount gave after it. Groups the presenter times itself aren't the driver's.
@@ -1446,20 +1482,59 @@ UINT FlipMeterSwapChain::CurrentSet()
     return _set;
 }
 
+// The presenter's real Present can send a message to a window of the game's thread and wait for it, the game's thread
+// can be waiting for the presenter or blocked elsewhere by the time the Present is stuck. Only while the presenter is
+// in a real Present: the window procedure runs within the game's present.
+void FlipMeterSwapChain::HandleSentMessages()
+{
+    if (!_inRealPresent || (HIWORD(GetQueueStatus(QS_SENDMESSAGE)) & QS_SENDMESSAGE) == 0)
+        return;
+
+    // Once at info level, it tells whether a real Present waited for one
+    if (!_sentMessageLogged)
+        LOG_INFO("Handling a message sent to this thread while the presenter is in a real Present");
+    else
+        LOG_DEBUG("Handling a message sent to this thread while the presenter is in a real Present");
+
+    _sentMessageLogged = true;
+
+    MSG msg;
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+}
+
+template <typename Predicate>
+void FlipMeterSwapChain::WaitForPresenter(std::unique_lock<std::mutex>& lock, Predicate done)
+{
+    while (!_presenterCv.wait_for(lock, std::chrono::milliseconds(1), done))
+    {
+        lock.unlock();
+        HandleSentMessages();
+        lock.lock();
+    }
+}
+
 void FlipMeterSwapChain::WaitForSet(UINT set)
 {
     std::unique_lock lock(_presenterMutex);
-    _presenterCv.wait(lock, [&] { return _setBusy[set] == 0; });
+
+    // A stopped presenter doesn't free sets anymore
+    WaitForPresenter(lock, [&] { return _setBusy[set] == 0 || _stopPresenter; });
 
     // The presenter's copies run on its own queue
     if (_setReleased[set] != 0)
         _queue->Wait(_presenterCopies.fence, _setReleased[set]);
 }
 
+void FlipMeterSwapChain::PresentNextInline(OwnedMutex* fgMutex)
+{
+    std::scoped_lock lock(_presenterMutex);
+    _inlineFgMutex = fgMutex;
+}
+
 void FlipMeterSwapChain::FlushPresenter()
 {
     std::unique_lock lock(_presenterMutex);
-    _presenterCv.wait(lock, [this] { return _queued.empty() || !_presenter.joinable(); });
+    WaitForPresenter(lock, [this] { return _queued.empty() || !_presenter.joinable() || _stopPresenter; });
 }
 
 // What's still queued doesn't get shown
@@ -1474,9 +1549,18 @@ void FlipMeterSwapChain::StopPresenter()
     }
 
     _presenterCv.notify_all();
-    _presenter.join();
 
-    std::scoped_lock lock(_presenterMutex);
+    // A window procedure run from here can stop and join it too
+    while (_presenter.joinable() && WaitForSingleObject(_presenter.native_handle(), 1) == WAIT_TIMEOUT)
+        HandleSentMessages();
+
+    if (_presenter.joinable())
+        _presenter.join();
+
+    // The game's thread can be presenting a frame inline, it uses what the caller frees next
+    std::unique_lock lock(_presenterMutex);
+    _presenterCv.wait(lock, [this] { return !_presentingInline; });
+    _inlineFgMutex = nullptr;
     _queued.clear();
     for (auto& busy : _setBusy)
         busy = 0;
