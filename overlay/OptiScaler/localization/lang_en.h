@@ -1685,4 +1685,6 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_V_Sync_is_on_the_display_paces_the_frames_instead_of_the_dri)] = "V-Sync is on, the display paces the frames instead of the driver";
     table[static_cast<int>(LK::UI_The_swapchain_s_present_mode_is_FIFO_turn_V_Sync_off_in_the_)] = "The swapchain's present mode is FIFO, turn V-Sync off in the game";
     table[static_cast<int>(LK::UI_The_driver_rejected_the_config_d_status_u)] = "The driver rejected the config: %d, status %u";
+    table[static_cast<int>(LK::UI_LatencyFleX_2)] = "LatencyFleX 2";
+    table[static_cast<int>(LK::UI_nLatencyFleX_2_can_do_the_sleeping_instead_XeFG_keeps_an_XeL)] = "\nLatencyFleX 2 can do the sleeping instead, XeFG keeps an XeLL context of its own.";
 }

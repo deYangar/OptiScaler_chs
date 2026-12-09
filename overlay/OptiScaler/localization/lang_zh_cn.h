@@ -1697,4 +1697,6 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_V_Sync_is_on_the_display_paces_the_frames_instead_of_the_dri)] = "垂直同步已开启，显示器代替驱动对帧进行节奏控制";
     table[static_cast<int>(LK::UI_The_swapchain_s_present_mode_is_FIFO_turn_V_Sync_off_in_the_)] = "交换链的呈现模式为 FIFO，请在游戏中关闭垂直同步";
     table[static_cast<int>(LK::UI_The_driver_rejected_the_config_d_status_u)] = "驱动拒绝了该配置：%d，状态 %u";
+    table[static_cast<int>(LK::UI_LatencyFleX_2)] = "LatencyFleX 2";
+    table[static_cast<int>(LK::UI_nLatencyFleX_2_can_do_the_sleeping_instead_XeFG_keeps_an_XeL)] = "\nLatencyFleX 2 可以代替执行休眠，XeFG 会保留自己的 XeLL 上下文。";
 }

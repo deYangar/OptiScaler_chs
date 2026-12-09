@@ -1679,6 +1679,8 @@ enum class LK {
     UI_V_Sync_is_on_the_display_paces_the_frames_instead_of_the_dri,
     UI_The_swapchain_s_present_mode_is_FIFO_turn_V_Sync_off_in_the_,
     UI_The_driver_rejected_the_config_d_status_u,
+    UI_LatencyFleX_2,
+    UI_nLatencyFleX_2_can_do_the_sleeping_instead_XeFG_keeps_an_XeL,
     COUNT
 };
 
