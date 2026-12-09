@@ -174,12 +174,17 @@
 
 > [!TIP]
 > **汉化版快速使用：**
-> 1. 从本仓库 Releases 下载最新 `OptiScaler_CHS_*.7z`，解压到游戏可执行文件所在文件夹
+> 1. 从本仓库 Releases 下载 `OptiScaler_CHS_*.7z`，解压到游戏可执行文件所在文件夹。要稳定版，用 [Latest Release](https://github.com/deYangar/OptiScaler_chs/releases/latest)；要上游最新代码，用 [Nightly Builds](https://github.com/deYangar/OptiScaler_chs/releases/tag/nightly)
 > 2. 运行 `setup_windows.bat`，按提示选择注入文件名（默认 `dxgi.dll`，最通用），脚本会自动完成安装与配置
 > 3. 中文字体已内置（`font/wqy-microhei.ttc`），游戏内菜单直接显示简体中文
 > 4. 按 `Insert` 打开菜单，可在 **语言** 选项中切换中文/英文
 >
 > ⚠️ **注意**：`setup_windows.bat` 请务必**从压缩包内解压后使用**，不要单独从 GitHub 网页下载（raw 下载会破坏文件行尾，导致脚本无法运行）。
+
+> [!NOTE]
+> **Nightly 已改为滚动更新。** Nightly 每日跟随上游自动构建，上游有更新时才会出新包。2026-12-09 之前，每次构建都在 Releases 里单独发布一个带日期的条目（如 `Nightly 2026-12-08`），一天一个，页面越积越杂乱。现在只保留一个固定的 [Nightly Builds](https://github.com/deYangar/OptiScaler_chs/releases/tag/nightly) 条目，每次构建后直接把里面的包换成最新的，不再保留历史版本。
+>
+> 原来带日期的旧条目已清理，旧链接不再可用。Nightly Builds 在列表里显示的发布日期是它最初创建的时间，最新构建是哪一天，以标题里的日期为准。
 
 ## 配置
 请查看 [Config.md](Config.md)（中文）了解配置参数和说明。如果你的显卡不是 Nvidia 的，请查看 [GPU 伪装选项](Spoofing.md)（中文）_（持续更新中）_
