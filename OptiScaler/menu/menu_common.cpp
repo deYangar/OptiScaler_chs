@@ -20,6 +20,9 @@
 #include <framegen/nvngx/Nvngx_FG.h>
 #include <upscalers/nvngx/Nvngx_RR.h>
 #include <framegen/reprojection/Reprojection_Dx12.h>
+#include <low_latency/input/camera_scan.h>
+#include <low_latency/input/ue_camera.h>
+#include <shaders/reproject/CameraLatch.h>
 #include <framegen/flipmeter/FlipMeterFG_Dx12.h>
 #include <framegen/flipmeter/FlipMeterFG_Vk.h>
 #include <framegen/flipmeter/FlipMeterSwapChain.h>
@@ -615,6 +618,25 @@ static std::string NameWithVersion(IFeature* feature)
     const auto version = feature->Version();
     return StrFmt("%s %u.%u.%u", feature->ShortName().c_str(), version.major, version.minor, version.patch);
 }
+
+// Folder name of the custom Nvngx FG in use. A live switch changes State's copy from the FG evaluate's thread,
+// Nvngx_FG hands out its own under a lock.
+static std::string ActiveNvngxCustomName(const State& state)
+{
+    return Nvngx_FG::Managed() ? Nvngx_FG::ActiveCustomName() : state.activeFgNvngxCustom;
+}
+
+// The FG Nvngx config as it was before the first pick of a live switch that isn't done, kept as a whole so a volatile
+// value stays out of the ini, and the provider in use then. A rollback to that provider puts it back.
+struct NvngxPickSnapshot
+{
+    decltype(Config::FGNvngxReplacement) replacement;
+    std::string custom;
+    FGNvngxReplacement inUse;
+    std::string inUseCustom;
+};
+
+static std::optional<NvngxPickSnapshot> nvngxPickSnapshot;
 
 // CARDS -----------------------------
 static void DrawCardTitle(const char* label)
@@ -3050,7 +3072,7 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             }
             else if (activeNvngxFg == FGNvngxReplacement::Custom)
             {
-                fgText = formatFg(state.activeFgNvngxCustom, Nvngx_FG::getMaxFakeFramesCount());
+                fgText = formatFg(ActiveNvngxCustomName(state), Nvngx_FG::getMaxFakeFramesCount());
             }
             else if (state.activeFgOutput == FGOutput::DLSSG && fg)
             {
@@ -4763,7 +4785,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         { FGOutput::FSRFG, "FSR FG", "FSR3/4-FG, RDNA4 autoupgrades to FSR4-FG\n\nFSR4-FG sometimes better/worse than XeFG" },
         { FGOutput::DLSSG, "DLSSG", "DLSSG output\nCan be used in conjuction with Nukem's for example" },
         { FGOutput::XeFG, "XeFG", "XeFG - heaviest, but best universal FG\n\nXeFG 3 overall deals best with HUD\n\nEnable UI Composition if HUD ghosting" },
-        { FGOutput::Reprojection, "Reprojection (WIP)", "Reprojects the game image using new mouse data\nKinda like Reflex 2, perceived latency improvement\n\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\n- Only works with first person perspective games\n- Only mouse, no controller\n- If possible, disable any mouse/camera smoothing in the game\n" },
+        { FGOutput::Reprojection, "Reprojection (WIP)", "Moves the finished image to where the camera looks right now\nPerceived latency improvement\n\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\n- Best with a mouse in first person games\n- Controllers and third person need the game camera, mostly Unreal Engine games\n- If possible, disable any mouse/camera smoothing in the game\n" },
         { FGOutput::FlipMeter, "Flip Meter (WIP)", "Frames of a FG Nvngx Replacement, paced by AMD's driver flip metering\n\n- AMD only, needs driver support\n- Only generates in exclusive or borderless fullscreen\n- Works with Anti-Lag 2" },
     };
 
@@ -4885,6 +4907,20 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         nvngxOptions[fgNvngxNoneIndex].set_hidden(true);
     }
 
+    // Managed, a pick is applied live: real DLSSG only when its NGX runtime is inited for the API. Its provider loads
+    // nothing, Prepare is cheap for it.
+    const bool nvngxLive = Nvngx_FG::Managed();
+
+    if (nvngxLive && !nvngxOptions[fgNvngxNoneIndex].disabled && state.activeFgNvngx != FGNvngxReplacement::None)
+    {
+        bool nativeDx12 = false;
+        bool nativeVulkan = false;
+        Nvngx_FG::Prepare(FGNvngxReplacement::None, {}, &nativeDx12, &nativeVulkan);
+
+        nvngxOptions[fgNvngxNoneIndex].set_disabled(state.swapchainApi == API::Vulkan ? !nativeVulkan : !nativeDx12,
+                                                    "Real DLSSG isn't loaded in this session");
+    }
+
     auto constexpr fgNvngxNukemsIndex = (uint32_t) FGNvngxReplacement::Nukems;
     nvngxOptions[fgNvngxNukemsIndex].set_disabled(!state.nukemsFgFileAvailable,
                                                   "Missing dlssg_to_fsr3_amd_is_better.dll");
@@ -4926,13 +4962,48 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                _stricmp(state.fgNvngxCustom.c_str(), name.c_str()) == 0;
     };
 
+    const bool nvngxSwitchPending = Nvngx_FG::SwitchPending();
+
+    // Streamline asks for the maximum generated frames once, a provider picked later can't raise what the game offers
+    auto nvngxTooltip = [&](const char* tip) -> std::string
+    {
+        if (!nvngxLive)
+            return tip;
+
+        return std::string(tip) + "\n\nApplies immediately\n"
+                                  "The max frame multiplier the game offers can stay limited\n"
+                                  "to what was available at startup until a restart";
+    };
+
+    auto optionLabel = [&](FGNvngxReplacement value)
+    { return (uint32_t) value < nvngxOptions.size() ? nvngxOptions[(uint32_t) value].label : std::string("Unknown"); };
+
     auto nvngxCombo = [&](const char* label)
     {
+        // Applied live it shows the provider in use, or the pick while its switch is pending. The config can differ
+        // from the provider in use without a pick (GPU detection, fallbacks), picking an entry is what applies it.
+        const bool showActive = nvngxLive && !nvngxSwitchPending;
         auto current = config->FGNvngxReplacement.value_or_default();
 
-        if (current == FGNvngxReplacement::Custom)
+        if (showActive)
+        {
+            current = state.activeFgNvngx;
+
+            if (current == FGNvngxReplacement::Custom)
+            {
+                const auto activeCustom = ActiveNvngxCustomName(state);
+                current = (FGNvngxReplacement) (fgNvngxCustomIndex +
+                                                (std::ranges::find_if(
+                                                     customFgs, [&](const std::string& name)
+                                                     { return _stricmp(activeCustom.c_str(), name.c_str()) == 0; }) -
+                                                 customFgs.begin()));
+            }
+        }
+        else if (current == FGNvngxReplacement::Custom)
+        {
             current = (FGNvngxReplacement) (fgNvngxCustomIndex +
                                             (std::ranges::find_if(customFgs, isActiveCustomFg) - customFgs.begin()));
+        }
 
         auto selected = current;
         PopulateCombo(label, selected, nvngxOptions);
@@ -4940,16 +5011,63 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         if (selected == current)
             return;
 
+        // What the config was before the pick, a live switch that can't be requested puts it back. Kept as a whole so
+        // a volatile value stays out of the ini, and a switch requested before stays the target.
+        const auto previousReplacement = config->FGNvngxReplacement;
+        const auto previousCustom = state.fgNvngxCustom;
+
+        auto type = selected;
+        std::string customName;
+
         if ((uint32_t) selected >= fgNvngxCustomIndex)
         {
-            state.fgNvngxCustom = customFgs[(uint32_t) selected - fgNvngxCustomIndex];
-            config->FGNvngxReplacement = FGNvngxReplacement::Custom;
+            type = FGNvngxReplacement::Custom;
+            customName = customFgs[(uint32_t) selected - fgNvngxCustomIndex];
         }
-        else
+
+        state.fgNvngxCustom = customName;
+        config->FGNvngxReplacement = type;
+
+        if (!nvngxLive)
+            return;
+
+        // Prepare loads the provider, RequestSwitch then finds it loaded
+        bool dx12 = false;
+        bool vulkan = false;
+        const char* reason = nullptr;
+
+        if (!Nvngx_FG::Prepare(type, customName, &dx12, &vulkan))
+            reason = "it can't be loaded";
+        else if (state.swapchainApi == API::Vulkan && !vulkan)
+            reason = "it doesn't support Vulkan";
+        else if (state.swapchainApi == API::DX12 && !dx12)
+            reason = "it doesn't support DX12";
+        else if (!Nvngx_FG::RequestSwitch(type, customName))
+            reason = "it can't be loaded";
+
+        if (reason == nullptr)
         {
-            state.fgNvngxCustom.clear();
-            config->FGNvngxReplacement = selected;
+            // A pick while an earlier one is pending keeps the config from before that one
+            if (!nvngxPickSnapshot.has_value())
+            {
+                nvngxPickSnapshot = NvngxPickSnapshot { previousReplacement, previousCustom, state.activeFgNvngx,
+                                                        ActiveNvngxCustomName(state) };
+            }
+
+            LOG_INFO("FG Nvngx switch to {} requested", optionLabel(selected));
+            return;
         }
+
+        config->FGNvngxReplacement = previousReplacement;
+        state.fgNvngxCustom = previousCustom;
+
+        LOG_WARN("Can't switch FG Nvngx to {}, {}", optionLabel(selected), reason);
+
+        ImGuiToast notification { ImGuiToastType::Warning, 10000 };
+        notification.setTitle("FG Nvngx");
+        notification.setContent("Can't switch to %s, %s.\nStaying on %s.", optionLabel(selected).c_str(), reason,
+                                optionLabel(current).c_str());
+        ImGui::InsertNotification(notification);
     };
 
     if (state.activeFgInput != FGInput::ForceXeLL)
@@ -4971,7 +5089,7 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             {
                 // Disable None?
                 nvngxCombo("FG Nvngx");
-                ShowTooltip("What backend to use instead of the real DLSSG");
+                ShowTooltip(nvngxTooltip("What backend to use instead of the real DLSSG").c_str());
             }
             else
             {
@@ -4984,8 +5102,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
                 ImGui::TableNextColumn();
 
                 nvngxCombo("FG Nvngx Replacement");
-                ShowTooltip(config->FGOutput == FGOutput::FlipMeter ? "What backend generates the frames"
-                                                                    : "What backend to use instead of the real DLSSG");
+                ShowTooltip(nvngxTooltip(config->FGOutput == FGOutput::FlipMeter
+                                             ? "What backend generates the frames"
+                                             : "What backend to use instead of the real DLSSG")
+                                .c_str());
             }
 
             // Custom FFX FGs of the swapchain API, DX11 runs the DX12 one
@@ -5019,8 +5139,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             ImGui::EndTable();
         }
 
-        // Try to avoid having None selected when the gpu doesn't support DLSSG + some fallbacks
-        if (!maySupportDlssg && (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
+        // Try to avoid having None selected when the gpu doesn't support DLSSG + some fallbacks.
+        // Applied live only a pick changes the provider, the combo shows the one in use and the core's rollbacks
+        // put the config back to it.
+        if (!nvngxLive && !maySupportDlssg && (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
             config->FGNvngxReplacement.value_or_default() == FGNvngxReplacement::None)
         {
             if (state.nukemsFgFileAvailable)
@@ -5039,8 +5161,10 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
             }
         }
 
+        // Applied live a pick needs no restart, any other difference to the config comes from GPU detection or a
+        // fallback and isn't the user's
         const bool nvngxFgChanged =
-            (replaceFgOutputWithNvngx || showNvngxFgDowndown) &&
+            (replaceFgOutputWithNvngx || showNvngxFgDowndown) && !nvngxLive &&
             (state.activeFgNvngx != config->FGNvngxReplacement.value_or_default() ||
              (state.activeFgNvngx == FGNvngxReplacement::Custom && !isActiveCustomFg(state.activeFgNvngxCustom)));
         // XeFG input to XeFG output runs without OptiScaler's FG output
@@ -5058,6 +5182,16 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         {
             ImGui::Spacing();
             ImGui::TextColored(StatusError(), "Save Settings and restart to apply the changes");
+            ImGui::Spacing();
+        }
+
+        // The switch happens on a generated frame, it waits while the game has FG off
+        if (nvngxSwitchPending)
+        {
+            ImGui::Spacing();
+            ImGui::TextColored(StatusWarn(), FGGeneratedFrames(state).has_value()
+                                                 ? "Switching FG backend..."
+                                                 : "FG backend switches once frame generation runs");
             ImGui::Spacing();
         }
 
@@ -5080,13 +5214,18 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         const bool dlssgInputOrOutput =
             state.activeFgOutput == FGOutput::DLSSG || state.activeFgInput == FGInput::DLSSG;
 
+        // The Nvngx provider in use, or a pending one, can generate fewer frames than the game offers. Only the shown
+        // ratio is limited, Streamline gets the override limited too, so the saved one stays for a provider with more.
+        const int dlssgOverrideMax =
+            state.dlssgMfgMax.has_value() ? Nvngx_FG::limitToProvider(state.dlssgMfgMax.value()) : 0;
+
         ImGui::BeginDisabled(state.dlssgGameDMFGSupported && config->FGDLSSGOverrideForceDMFG.value_or_default());
-        if (state.dlssgMfgMax.has_value() && state.dlssgMfgMax.value() >= 1 && !dlssgInputOrOutput)
+        if (dlssgOverrideMax >= 1 && !dlssgInputOrOutput)
         {
             ImGui::PushItemWidth(150.0f * menuResScale);
 
             if (RenderRatioOverrideSlider("Override DLSSG Ratio", config->FGDLSSGOverrideInterpolationCount,
-                                          state.dlssgMfgMax.value()))
+                                          dlssgOverrideMax))
             {
                 LOG_DEBUG("DLSSG Interpolation Count set to: {}",
                           config->FGDLSSGOverrideInterpolationCount.has_value()
@@ -6273,19 +6412,27 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
     {
         ScopedCard card { "Reprojection Settings" };
 
+        const auto activeReproject = reprojectionOutput->GetReproject();
+        const auto activeMode = activeReproject ? activeReproject->ActiveMode() : ReprojectionMode::Mouse;
+
         if (reprojectionOutput->IsActive() && reprojectionOutput->IsReprojectionActive())
         {
-            ImGui::Text("Updated camera rotation by: %.1fms",
-                        (float) reprojectionOutput->GetLastTimeSinceSimStartNs() / 1'000'000.f);
+            if (activeMode == ReprojectionMode::CameraRotation || activeMode == ReprojectionMode::CameraTranslation)
+                ImGui::Text("Following the game camera");
+            else
+                ImGui::Text("Following the mouse, updated by: %.1fms",
+                            (float) reprojectionOutput->GetLastTimeSinceSimStartNs() / 1'000'000.f);
         }
-        else if (reprojectionOutput->IsActive() && reprojectionOutput->GetReproject() &&
-                 reprojectionOutput->GetReproject()->IsBypassed())
+        else if (reprojectionOutput->IsActive() && activeReproject && activeReproject->IsBypassed())
         {
-            ImGui::TextColored(StatusWarn(), "Paused, 3rd person detected");
+            if (config->ReprojectionSourceMode.value_or_default() == ReprojectionSource::Mouse)
+                ImGui::TextColored(StatusWarn(), "Paused, third person detected");
+            else
+                ImGui::TextColored(StatusWarn(), "Paused, the game camera doesn't come in time");
         }
         else
         {
-            ImGui::TextDisabled("Not updating camera rotation");
+            ImGui::TextDisabled("Not active");
         }
 
         if (state.activeFgOutput == FGOutput::Reprojection)
@@ -6303,14 +6450,31 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             ShowTooltip("Enable reprojection");
         }
 
-        ImGui::SameLine();
-
-        ImGui::Checkbox("Show static elements", &state.fgHudlessCompare);
-        ShowTooltip("For fine tuning the depth cutoff\n"
-                    "Shows UI and depth cutoff areas\n"
-                    "Adjust depth cutoff so that only stuff like your gun and hands are marked");
-
         ImGui::Spacing();
+
+        const auto reproject = reprojectionOutput->GetReproject();
+
+        // clang-format off
+        static std::vector<MenuOption<ReprojectionSource>> sources = {
+            { ReprojectionSource::Auto, "Auto", "Mouse in first person, game camera in third person" },
+            { ReprojectionSource::Mouse, "Mouse", "Lowest latency\nMouse only, pauses in third person" },
+            { ReprojectionSource::Camera, "Game camera",
+              "Works with controllers and in third person\nLowers latency less than Mouse\nNot available in every game" }
+        };
+        // clang-format on
+
+        // need to have a value before combo
+        if (!config->ReprojectionSourceMode.has_value())
+            config->ReprojectionSourceMode = config->ReprojectionSourceMode.value_or_default();
+
+        PopulateCombo("Follow", config->ReprojectionSourceMode, sources);
+        ShowTooltip("What the image on screen keeps up with.\n\n"
+                    "Mouse reacts the fastest, but only to the mouse\n"
+                    "and only in first person.\n\n"
+                    "Game camera also works with controllers and in third person,\n"
+                    "but is expected to lower the latency less than Mouse.\n"
+                    "It pauses in games that don't share their camera early enough.\n\n"
+                    "Auto picks between the two as you play");
 
         // clang-format off
         static std::vector<MenuOption<ReprojectionFill>> fillModes = {
@@ -6327,121 +6491,245 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             config->ReprojectionFillMode = config->ReprojectionFillMode.value_or_default();
 
         PopulateCombo("Edge fill mode", config->ReprojectionFillMode, fillModes);
-        ShowTooltip("Soft edge and strech fill the screen edges with the edge pixels,\n"
-                    "soft edge blurs them more the further out it goes\n"
-                    "Dither and noise use the unprojected image as fill\n"
-                    "and then some blending on the edges to fool the eye");
+        ShowTooltip("How the gaps left by moving the image get filled.\n"
+                    "Pick the one that bothers you the least.\n"
+                    "Debug paints the filled areas in colors");
 
-        float cutoff = config->ReprojectionDepthCutoff.value_or_default();
-        if (ImGui::SliderFloat("Depth cutoff", &cutoff, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic))
-            config->ReprojectionDepthCutoff = cutoff;
-        ShowTooltip("Selects how many elements close to the camera\n"
-                    "should be shown over the reprojected image.\n"
-                    "This prevents your gun from being moved in weird ways.\n\n"
-                    "Use \"Show static elements\" to help you adjust it\n"
-                    "Unreal Engine games are usually around 0.10\n"
-                    "Cyberpunk is around 0.02");
-
-        uint32_t cutoffExpandPx = config->ReprojectionCutoffExpand.value_or_default();
-        if (SliderUInt("Cutoff expand", &cutoffExpandPx, 0, 8))
-            config->ReprojectionCutoffExpand = cutoffExpandPx;
-        ShowTooltip("Expands the cutoff area by this many depth pixels\n"
-                    "Use only when you see an outline left by the cutoff process");
-
-        if (bool lateLatch = config->ReprojectionLateLatch.value_or_default();
-            ImGui::Checkbox("Late latch mouse", &lateLatch))
+        if (auto ch = ScopedCollapsingHeader("Advanced Reprojection Settings"); ch.IsHeaderOpen())
         {
-            config->ReprojectionLateLatch = lateLatch;
-        }
-        ShowTooltip("Reads the mouse right when the GPU starts the reprojection\n"
-                    "instead of when the frame is presented on the CPU.\n"
-                    "Lowers latency, especially when GPU bound");
+            ScopedIndent indent {};
+            ImGui::Spacing();
 
-        if (bool directionCache = config->ReprojectionDirectionCache.value_or_default();
-            ImGui::Checkbox("Direction cache", &directionCache))
-        {
-            config->ReprojectionDirectionCache = directionCache;
-        }
-        ShowTooltip("Remembers what was around the camera in previous frames\n"
-                    "and uses it to fill the screen edges and the area under your hands.\n"
-                    "Edge fill mode is only used where the cache has nothing.\n"
-                    "Shown with a blue tint in debug mode");
+            const auto source = config->ReprojectionSourceMode.value_or_default();
 
-        const auto reproject = reprojectionOutput->GetReproject();
-        const bool hasMotionStats = reproject && reproject->HasMotionStats();
+            ImGui::SeparatorText("Hands and weapon");
 
-        bool parallaxAuto = config->ReprojectionParallaxAuto.value_or_default();
-        const float parallaxRowStart = ImGui::GetCursorPosX();
+            ImGui::Checkbox("Show static elements", &state.fgHudlessCompare);
+            ShowTooltip("Marks what is kept in place: the UI and everything\n"
+                        "closer than the depth cutoff");
 
-        if (ImGui::Checkbox("Auto##parallax", &parallaxAuto))
-            config->ReprojectionParallaxAuto = parallaxAuto;
-        ShowTooltip("Estimates the parallax scale from the game's motion vectors\n"
-                    "Needs some walking around, until then the cache only follows rotation");
+            float cutoff = config->ReprojectionDepthCutoff.value_or_default();
+            if (ImGui::SliderFloat("Depth cutoff", &cutoff, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_Logarithmic))
+                config->ReprojectionDepthCutoff = cutoff;
+            ShowTooltip("Things this close to the camera, like your hands and weapon,\n"
+                        "are kept in place instead of being moved with the world.\n"
+                        "Turn on \"Show static elements\" and adjust until\n"
+                        "only your hands and weapon are marked.\n\n"
+                        "Unreal Engine games are usually around 0.10\n"
+                        "Cyberpunk is around 0.02");
 
-        ImGui::SameLine();
+            uint32_t cutoffExpandPx = config->ReprojectionCutoffExpand.value_or_default();
+            if (SliderUInt("Cutoff expand", &cutoffExpandPx, 0, 8))
+                config->ReprojectionCutoffExpand = cutoffExpandPx;
+            ShowTooltip("Grows the kept area by a few pixels.\n"
+                        "Raise it when your hands or weapon leave an outline");
 
-        // The checkbox takes part of the row, the slider gets what is left so the label still fits
-        const float parallaxSliderWidth = ImGui::CalcItemWidth() - (ImGui::GetCursorPosX() - parallaxRowStart);
+            ImGui::SeparatorText("Filling the gaps");
 
-        if (parallaxAuto)
-        {
-            float estimate = reproject ? reproject->ParallaxScaleEstimate() : 0.0f;
-
-            ImGui::BeginDisabled();
-            ImGui::SetNextItemWidth(parallaxSliderWidth);
-            ImGui::SliderFloat("Cache parallax scale", &estimate, 0.0f, 10000.0f,
-                               estimate > 0.0f ? "%.1f"
-                                               : (hasMotionStats ? "Estimating..." : "No usable motion vectors"),
-                               ImGuiSliderFlags_Logarithmic);
-            ImGui::EndDisabled();
-        }
-        else
-        {
-            float parallaxScale = config->ReprojectionParallaxScale.value_or_default();
-            ImGui::SetNextItemWidth(parallaxSliderWidth);
-            if (ImGui::SliderFloat("Cache parallax scale", &parallaxScale, 0.0f, 10000.0f, "%.1f",
-                                   ImGuiSliderFlags_Logarithmic))
+            if (bool directionCache = config->ReprojectionDirectionCache.value_or_default();
+                ImGui::Checkbox("Remember surroundings", &directionCache))
             {
-                config->ReprojectionParallaxScale = parallaxScale;
+                config->ReprojectionDirectionCache = directionCache;
             }
-        }
-        ShowTooltip("Converts depth distances into the units of the camera position\n"
-                    "so the cache can follow the camera when you walk.\n"
-                    "0 = only follow rotation\n"
-                    "Wrong values make the cache fill wobble while walking\n"
-                    "Also used by the 3rd person detection\n"
-                    "Unreal Engine is usually around 1000");
+            ShowTooltip("Remembers what you have just looked at and uses it to fill\n"
+                        "the gaps. The edge fill mode is used for the rest");
 
-        if (bool thirdPersonDetection = config->ReprojectionThirdPersonDetection.value_or_default();
-            ImGui::Checkbox("Pause in 3rd person", &thirdPersonDetection))
-        {
-            config->ReprojectionThirdPersonDetection = thirdPersonDetection;
-        }
-        ShowTooltip("Reprojection would swing the character around with the camera,\n"
-                    "so it gets paused while something in the middle of the screen follows the camera.\n"
-                    "Uses the game's motion vectors and the cache parallax scale.\n"
-                    "Vehicle cockpits can count as 3rd person too.\n"
-                    "Disable to keep reprojection always active");
+            const bool hasMotionStats = reproject && reproject->HasMotionStats();
 
-        ImGui::SameLine();
+            bool parallaxAuto = config->ReprojectionParallaxAuto.value_or_default();
+            const float parallaxRowStart = ImGui::GetCursorPosX();
 
-        if (!hasMotionStats)
-        {
-            ImGui::TextDisabled("(no usable motion vectors)");
-        }
-        else if (reproject->ParallaxScale() <= 0.0f)
-        {
-            ImGui::TextDisabled("(needs the parallax scale)");
-        }
-        else if (reproject->ThirdPersonDetected())
-        {
-            ImGui::TextColored(StatusWarn(), "3rd person detected (%.2f, orbit %.2f)", reproject->ThirdPersonScore(),
-                               reproject->OrbitScore());
-        }
-        else
-        {
-            ImGui::TextDisabled("1st person (%.2f, orbit %.2f)", reproject->ThirdPersonScore(),
-                                reproject->OrbitScore());
+            if (ImGui::Checkbox("Auto##parallax", &parallaxAuto))
+                config->ReprojectionParallaxAuto = parallaxAuto;
+            ShowTooltip("Works the distance scale out on its own, needs some walking around first");
+
+            ImGui::SameLine();
+
+            // The checkbox takes part of the row, the slider gets what is left so the label still fits
+            const float parallaxSliderWidth = ImGui::CalcItemWidth() - (ImGui::GetCursorPosX() - parallaxRowStart);
+
+            if (parallaxAuto)
+            {
+                float estimate = reproject ? reproject->ParallaxScaleEstimate() : 0.0f;
+
+                ImGui::BeginDisabled();
+                ImGui::SetNextItemWidth(parallaxSliderWidth);
+                ImGui::SliderFloat("Distance scale", &estimate, 0.0f, 10000.0f,
+                                   estimate > 0.0f ? "%.1f" : (hasMotionStats ? "Working it out..." : "Not available"),
+                                   ImGuiSliderFlags_Logarithmic);
+                ImGui::EndDisabled();
+            }
+            else
+            {
+                float parallaxScale = config->ReprojectionParallaxScale.value_or_default();
+                ImGui::SetNextItemWidth(parallaxSliderWidth);
+                if (ImGui::SliderFloat("Distance scale", &parallaxScale, 0.0f, 10000.0f, "%.1f",
+                                       ImGuiSliderFlags_Logarithmic))
+                {
+                    config->ReprojectionParallaxScale = parallaxScale;
+                }
+            }
+            ShowTooltip("How far things are in the game's own units.\n"
+                        "Needed to keep up with walking, not just with turning.\n"
+                        "A wrong value makes the image wobble while you walk.\n"
+                        "Unreal Engine is usually around 1000");
+
+            ImGui::SeparatorText("Mouse");
+
+            ImGui::BeginDisabled(source == ReprojectionSource::Camera);
+
+            if (bool lateLatch = config->ReprojectionLateLatch.value_or_default();
+                ImGui::Checkbox("Read mouse as late as possible", &lateLatch))
+            {
+                config->ReprojectionLateLatch = lateLatch;
+            }
+            ShowTooltip("Lowers latency a bit more, most of all when the GPU is the limit");
+
+            if (bool thirdPersonDetection = config->ReprojectionThirdPersonDetection.value_or_default();
+                ImGui::Checkbox("Detect third person", &thirdPersonDetection))
+            {
+                config->ReprojectionThirdPersonDetection = thirdPersonDetection;
+            }
+            ShowTooltip("Following the mouse looks wrong in third person,\n"
+                        "the character would swing around with the camera.\n"
+                        "Disable to always follow the mouse");
+
+            if (reproject && config->ReprojectionThirdPersonDetection.value_or_default())
+            {
+                ImGui::SameLine();
+
+                switch (reproject->PersonState())
+                {
+                case persondetect::Person::Third:
+                    ImGui::TextDisabled("Sees: third person");
+                    break;
+                case persondetect::Person::First:
+                    ImGui::TextDisabled("Sees: first person");
+                    break;
+                default:
+                    ImGui::TextDisabled("Sees: not sure yet");
+                    break;
+                }
+                ShowTooltip("Needs some turning and walking around to make up its mind");
+            }
+
+            ImGui::EndDisabled();
+
+            ImGui::SeparatorText("Game camera");
+
+            ImGui::BeginDisabled(source == ReprojectionSource::Mouse);
+
+            // clang-format off
+            static std::vector<MenuOption<ReprojectionCameraTranslation>> translations = {
+                { ReprojectionCameraTranslation::Full, "Turning and moving", "Everything the camera does" },
+                { ReprojectionCameraTranslation::OrbitOnly, "Turning only, around the character",
+                  "Turning the camera around your character, but not walking" },
+                { ReprojectionCameraTranslation::None, "Turning only", "Only where the camera looks" }
+            };
+            // clang-format on
+
+            if (!config->ReprojectionTranslationMode.has_value())
+                config->ReprojectionTranslationMode = config->ReprojectionTranslationMode.value_or_default();
+
+            PopulateCombo("Keep up with", config->ReprojectionTranslationMode, translations);
+            ShowTooltip("How much of the camera's motion the image keeps up with.\n"
+                        "Less can look cleaner when moving leaves visible gaps");
+
+            const auto wait = CameraLatch::getInstance().waitStats();
+            auto& waitMs = config->ReprojectionCameraWaitMs;
+            bool waitAuto = !waitMs.has_value();
+            const float waitRowStart = ImGui::GetCursorPosX();
+
+            if (ImGui::Checkbox("Auto##wait", &waitAuto))
+            {
+                if (waitAuto)
+                    waitMs.reset();
+                else
+                    waitMs = wait.timeoutMs > 0.0f ? wait.timeoutMs : 4.0f;
+            }
+
+            ImGui::SameLine();
+
+            const float waitSliderWidth = ImGui::CalcItemWidth() - (ImGui::GetCursorPosX() - waitRowStart);
+            float waitValue = waitAuto ? wait.timeoutMs : waitMs.value();
+
+            ImGui::BeginDisabled(waitAuto);
+            ImGui::SetNextItemWidth(waitSliderWidth);
+            if (ImGui::SliderFloat("Longest wait", &waitValue, 0.0f, 10.0f, "%.1f ms") && !waitAuto)
+                waitMs = waitValue;
+            ImGui::EndDisabled();
+            ShowTooltip("The game's newest camera often comes a moment too late for the frame,\n"
+                        "so the frame can wait a little for it.\n"
+                        "Longer: it is there more often. Shorter: less time added to each frame.\n"
+                        "Auto keeps the wait from costing more than about a tenth of the frame time.\n"
+                        "0 = don't wait");
+
+            if (reproject && activeMode != ReprojectionMode::Mouse)
+            {
+                if (wait.suspended)
+                    ImGui::TextColored(StatusWarn(), "Camera in time for %.0f%% of frames, waiting paused",
+                                       reproject->NewerCameraShare() * 100.0f);
+                else
+                    ImGui::TextDisabled("Camera in time for %.0f%% of frames, waiting %.1f ms per frame",
+                                        reproject->NewerCameraShare() * 100.0f, wait.live ? wait.waitedMs : 0.0f);
+                if (const float lead = CameraLatch::getInstance().frameLeadMs(); lead > 0.05f)
+                    ImGui::TextDisabled("LatencyFleX 2 starts frames %.1f ms earlier for it", lead);
+
+                ShowTooltip("Close to 100% is what you want, the reprojection pauses while it stays low.\n"
+                            "A longer wait raises it, at the cost of the time waited per frame.\n"
+                            "Waiting pauses for a while when the camera keeps coming too late anyway");
+            }
+
+            const auto ueCamera = UeCamera::GetStatus();
+
+            switch (ueCamera.state)
+            {
+            case UeCamera::State::Searching:
+            case UeCamera::State::Checking:
+                ImGui::TextDisabled("Unreal Engine camera: looking for it");
+                break;
+            case UeCamera::State::Active:
+                ImGui::TextColored(StatusOk(), "Unreal Engine camera: in use");
+                break;
+            case UeCamera::State::Disabled:
+                ImGui::TextColored(StatusWarn(), "Unreal Engine camera: not usable (%s)", ueCamera.reason.c_str());
+                break;
+            default:
+                ImGui::TextDisabled("Unreal Engine camera: off (%s)", ueCamera.reason.c_str());
+                break;
+            }
+            ShowTooltip("In Unreal Engine games the camera can be read from the game early enough.\n"
+                        "Without it most games share their camera too late and Game camera stays paused.\n"
+                        "[Reprojection] UeGameThreadCamera = auto / true / false");
+
+            const auto cameraScan = CameraScan::GetStatus();
+
+            switch (cameraScan.state)
+            {
+            case CameraScan::State::Searching:
+                ImGui::TextDisabled("Game camera search: looking (%s)", cameraScan.detail.c_str());
+                break;
+            case CameraScan::State::Checking:
+                ImGui::TextDisabled("Game camera search: found, checking it");
+                break;
+            case CameraScan::State::Active:
+                ImGui::TextColored(StatusOk(), "Game camera search: found, in use");
+                break;
+            case CameraScan::State::Disabled:
+                ImGui::TextColored(StatusWarn(), "Game camera search: not found (%s)", cameraScan.reason.c_str());
+                break;
+            default:
+                ImGui::TextDisabled("Game camera search: off (%s)", cameraScan.reason.c_str());
+                break;
+            }
+            ShowTooltip("In other games OptiScaler can look through the game's memory for its camera,\n"
+                        "which is often there a frame before the game shares it. The game is only read, never "
+                        "changed.\n"
+                        "Auto: while Game camera is needed and the game's camera comes too late.\n"
+                        "Keep moving and turning while it looks, a still camera tells it nothing.\n"
+                        "[Reprojection] CameraScan = auto / true / false");
+
+            ImGui::EndDisabled();
         }
     }
 
@@ -6882,7 +7170,7 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
         }
         else if (activeNvngxFg == FGNvngxReplacement::Custom)
         {
-            SeparatorWithHelpMarker(StrFmt("Frame Generation (%s)", state.activeFgNvngxCustom.c_str()).c_str(),
+            SeparatorWithHelpMarker(StrFmt("Frame Generation (%s)", ActiveNvngxCustomName(state).c_str()).c_str(),
                                     "Custom DLSSG from the custom folder");
         }
         else if (activeNvngxFg == FGNvngxReplacement::Combo)
@@ -9891,7 +10179,7 @@ void MenuCommon::RenderDetectedCard(RenderMenuContext& ctx)
     ImGui::PopStyleVar(2);
 }
 
-static const char* NvngxFgName(const State& state)
+static std::string NvngxFgName(const State& state)
 {
     switch (state.activeFgNvngx)
     {
@@ -9904,7 +10192,7 @@ static const char* NvngxFgName(const State& state)
     case FGNvngxReplacement::FFX:
         return "FFX";
     case FGNvngxReplacement::Custom:
-        return state.activeFgNvngxCustom.c_str();
+        return ActiveNvngxCustomName(state);
     default:
         return "Combo";
     }
@@ -10558,7 +10846,7 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
 
         if (activeNvngxFg != FGNvngxReplacement::None && state.activeFgOutput != FGOutput::FlipMeter)
         {
-            const char* nvngxName = NvngxFgName(state);
+            const std::string nvngxName = NvngxFgName(state);
             const int detectedCount = state.DlssgDetectedInterpolationCount();
 
             if (detectedCount <= 0)
@@ -10569,7 +10857,8 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
             else
             {
                 const bool unsupported = detectedCount > Nvngx_FG::getMaxFakeFramesCount();
-                ImGui::TextColored(unsupported ? StatusWarn() : StatusOk(), "%s %dx", nvngxName, detectedCount + 1);
+                ImGui::TextColored(unsupported ? StatusWarn() : StatusOk(), "%s %dx", nvngxName.c_str(),
+                                   detectedCount + 1);
             }
         }
 
@@ -11280,6 +11569,40 @@ bool MenuCommon::RenderMenu()
     // Applied here, the feature isn't safe to read from the plugin's thread, kept until there is one
     if (ctx.currentFeature != nullptr && PluginApi::TakeReInitRequest())
         ReInitUpscaler();
+
+    // A live FG Nvngx switch that failed on the rendering thread, the config goes back to the provider in use here
+    FGNvngxReplacement rollbackType;
+    std::string rollbackCustom;
+
+    // Pending read first: a failed switch stores its rollback before it's no longer pending
+    const bool nvngxSwitchPending = Nvngx_FG::SwitchPending();
+
+    if (Nvngx_FG::TakeRollback(&rollbackType, &rollbackCustom))
+    {
+        const auto& snapshot = nvngxPickSnapshot;
+        const bool toSnapshot = snapshot.has_value() && snapshot->inUse == rollbackType &&
+                                (rollbackType != FGNvngxReplacement::Custom ||
+                                 _stricmp(snapshot->inUseCustom.c_str(), rollbackCustom.c_str()) == 0);
+
+        if (toSnapshot)
+        {
+            // The config as it was when the provider rolled back to was in use, Save Settings writes what it wrote
+            ctx.config->FGNvngxReplacement = snapshot->replacement;
+            ctx.state.fgNvngxCustom = snapshot->custom;
+        }
+        else
+        {
+            ctx.config->FGNvngxReplacement = rollbackType;
+            ctx.state.fgNvngxCustom = rollbackType == FGNvngxReplacement::Custom ? rollbackCustom : std::string();
+        }
+
+        nvngxPickSnapshot.reset();
+    }
+    else if (!nvngxSwitchPending)
+    {
+        // Done, the picked provider is the one in use
+        nvngxPickSnapshot.reset();
+    }
 
     // 1) Collect timing and input state before any ImGui drawing.
     UpdateRenderTiming(ctx);
