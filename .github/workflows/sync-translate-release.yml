@@ -201,7 +201,8 @@ jobs:
           git config user.email "70438628+deYangar@users.noreply.github.com"
           git add overlay/ scripts/strings_map.json
           git commit -m "chore: 自动翻译新增字符串 $(date +%Y%m%d) [skip ci]" || echo "无变更"
-          git push origin master || echo "push 失败（可忽略）"
+          # push 失败必须让步骤失败：吞掉的话运行显示成功，翻译结果却没进仓库
+          git push origin master
 
       - name: 同步汉化文档（ini 增量合并 + md 变更检测）
         id: docs
@@ -220,7 +221,8 @@ jobs:
             git add -A
             # changed 信号必须与实际产生 commit 绑定，避免脚本误报 exit 2 但 git 无实际 diff 时假阳性
             if git commit -m "chore: 同步上游文档更新 $(date +%Y%m%d) [skip ci]"; then
-              git push origin master || echo "push 失败（可忽略）"
+              # push 失败必须让步骤失败：吞掉的话运行显示成功，文档更新却没进仓库
+              git push origin master
               echo "changed=true" >> "$GITHUB_OUTPUT"
               echo "✅ 已同步上游文档更新"
             else
@@ -250,7 +252,8 @@ jobs:
             git add setup_windows.bat docs/upstream_ref/setup_windows.bat
             # changed 信号必须与实际产生 commit 绑定（同 docs 步骤）
             if git commit -m "chore: 同步上游 setup_windows.bat 更新并重新汉化 $(date +%Y%m%d) [skip ci]"; then
-              git push origin master || echo "push 失败（可忽略）"
+              # push 失败必须让步骤失败：吞掉的话运行显示成功，汉化结果却没进仓库
+              git push origin master
               echo "changed=true" >> "$GITHUB_OUTPUT"
               echo "✅ 已同步并汉化 setup_windows.bat"
             else
