@@ -2,7 +2,10 @@ name: CHS Sync & Release
 
 on:
   schedule:
-    - cron: '0 20 * * *'         # 每天 20:00 UTC (04:00 北京) 自动 Nightly
+    # 避开整点高峰（GitHub Actions 每个整点负载最高，排队久了会被丢弃），分钟数取非整点值
+    # 每天两班，第二班兜底：一班被丢弃或迟到时当天还有机会（无变更时同步作业几分钟内结束，不构建）
+    - cron: '17 20 * * *'        # 北京时间 05:17（UTC 20:17）主班
+    - cron: '37 2 * * *'         # 北京时间 10:37（UTC 02:37）补跑
   workflow_dispatch:
     inputs:
       release_type:
@@ -24,8 +27,15 @@ on:
 permissions:
   contents: write
 
+# 整个工作流同一时刻只跑一个：并发保护原来只在发布作业上，
+# 两个 run 的同步作业仍可能同时往 master 推送。后到的排队等待，不取消先到的
+concurrency:
+  group: sync-translate-release
+  cancel-in-progress: false
+
 env:
   UPSTREAM_REPO: optiscaler/OptiScaler
+  TZ: Asia/Shanghai
   FONT_DEB: http://deb.debian.org/debian/pool/main/f/fonts-wqy-microhei/fonts-wqy-microhei_0.2.0-beta-4_all.deb
 
 jobs:
@@ -42,6 +52,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: 记录执行时间
+        run: |
+          # 定时触发经常比计划时刻晚，日志里留一行北京时间方便对账
+          echo "执行时间 (UTC+8): $(date '+%Y-%m-%d %H:%M:%S')"
+          echo "触发方式: ${{ github.event_name }}"
 
       - name: 确定发布类型与 tag
         id: ver
@@ -324,11 +340,6 @@ jobs:
     needs: [sync, build]
     runs-on: ubuntu-latest
     if: needs.build.result == 'success'
-    # nightly 是固定 release 滚动更新，两个 run 同时发布会互相覆盖产物：
-    # 同一时刻只跑一个发布 job，后到的排队（2026-11-06、2026-10-29 都出现过 push 与手动触发重叠运行）
-    concurrency:
-      group: sync-translate-release
-      cancel-in-progress: false
     steps:
       - name: 下载 7z
         uses: actions/download-artifact@v4
