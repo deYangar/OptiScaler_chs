@@ -271,6 +271,8 @@ bool Config::Reload(std::filesystem::path iniPath)
         {
             ReprojectionFillMode.set_from_config(
                 readString("Reprojection", "FillMode", true).transform(CodeToEnum<ReprojectionFill>));
+            ReprojectionEdgeBlend.set_from_config(
+                readString("Reprojection", "EdgeBlend", true).transform(CodeToEnum<ReprojectionBlend>));
 
             ReprojectionDepthCutoff.set_from_config(readFloat("Reprojection", "DepthCutoff"));
             ReprojectionCutoffExpand.set_from_config(readUInt("Reprojection", "CutoffExpand"));
@@ -861,6 +863,7 @@ bool Config::Reload(std::filesystem::path iniPath)
             ForceVsync.set_from_config(readBool("V-Sync", "ForceVsync"));
             VsyncInterval.set_from_config(readInt("V-Sync", "SyncInterval"));
             VulkanPresentMode.set_from_config(readInt("V-Sync", "VulkanPresentMode"));
+            VsyncThroughVulkan.set_from_config(readBool("V-Sync", "VsyncThroughVulkan"));
         }
 
         // Libraries
@@ -1546,6 +1549,11 @@ bool Config::SaveIni()
             ReprojectionFillMode.value_for_config().transform(EnumToCode<ReprojectionFill>).value_or("auto");
 
         ini.SetValue("Reprojection", "FillMode", fillMode.c_str());
+
+        std::string edgeBlend =
+            ReprojectionEdgeBlend.value_for_config().transform(EnumToCode<ReprojectionBlend>).value_or("auto");
+
+        ini.SetValue("Reprojection", "EdgeBlend", edgeBlend.c_str());
         ini.SetValue("Reprojection", "DepthCutoff",
                      GetFloatValue(Instance()->ReprojectionDepthCutoff.value_for_config()).c_str());
         ini.SetValue("Reprojection", "CutoffExpand",
@@ -2127,6 +2135,8 @@ bool Config::SaveIni()
         ini.SetValue("V-Sync", "SyncInterval", GetIntValue(Instance()->VsyncInterval.value_for_config()).c_str());
         ini.SetValue("V-Sync", "VulkanPresentMode",
                      GetIntValue(Instance()->VulkanPresentMode.value_for_config()).c_str());
+        ini.SetValue("V-Sync", "VsyncThroughVulkan",
+                     GetBoolValue(Instance()->VsyncThroughVulkan.value_for_config()).c_str());
 
         if (Instance()->VsyncInterval.has_value())
         {
