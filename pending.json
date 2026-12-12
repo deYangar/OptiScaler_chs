@@ -1,6 +1,7 @@
 [
- "Constant FPS##flipmeter",
- "Constant %.0f FPS, paced by %s",
- "the driver",
- "Latency: %.1f ms"
+ "Moves the finished image to where the camera looks right now\\nPerceived latency improvement\\n\\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\\n- With frame generation: pick DLSSG via Nvngx as input, or DLSSG or Flip Meter as output, then turn on Reprojection in its settings\\n- Best with a mouse in first person games\\n- Controllers and third person need the game camera, mostly Unreal Engine games\\n- If possible, disable any mouse/camera smoothing in the game\\n",
+ "Unmoved image",
+ "Edge fill",
+ "Edge blend",
+ "V-Sync Through"
 ]
