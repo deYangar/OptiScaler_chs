@@ -1737,4 +1737,9 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_Game_camera_search_found_in_use)] = "Game camera search: found, in use";
     table[static_cast<int>(LK::UI_Game_camera_search_not_found_s)] = "Game camera search: not found (%s)";
     table[static_cast<int>(LK::UI_Game_camera_search_off_s)] = "Game camera search: off (%s)";
+    table[static_cast<int>(LK::UI_Moves_the_finished_image_to_where_the_camera_looks_right_now_2)] = "Moves the finished image to where the camera looks right now\nPerceived latency improvement\n\n- REQUIRES DLSSG VIA STREAMLINE AS INPUT\n- With frame generation: pick DLSSG via Nvngx as input, or DLSSG or Flip Meter as output, then turn on Reprojection in its settings\n- Best with a mouse in first person games\n- Controllers and third person need the game camera, mostly Unreal Engine games\n- If possible, disable any mouse/camera smoothing in the game\n";
+    table[static_cast<int>(LK::UI_Unmoved_image)] = "Unmoved image";
+    table[static_cast<int>(LK::UI_Edge_fill)] = "Edge fill";
+    table[static_cast<int>(LK::UI_Edge_blend)] = "Edge blend";
+    table[static_cast<int>(LK::UI_V_Sync_Through)] = "V-Sync Through";
 }

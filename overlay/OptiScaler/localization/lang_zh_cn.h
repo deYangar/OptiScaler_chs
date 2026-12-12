@@ -1749,4 +1749,9 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Game_camera_search_found_in_use)] = "游戏摄像机搜索：已找到，使用中";
     table[static_cast<int>(LK::UI_Game_camera_search_not_found_s)] = "游戏摄像机搜索：未找到（%s）";
     table[static_cast<int>(LK::UI_Game_camera_search_off_s)] = "游戏摄像机搜索：关闭（%s）";
+    table[static_cast<int>(LK::UI_Moves_the_finished_image_to_where_the_camera_looks_right_now_2)] = "将最终图像移动到相机当前所看的位置\n感知延迟改善\n\n- 需要通过 Streamline 将 DLSSG 作为输入\n- 使用帧生成时：选择通过 Nvngx 的 DLSSG 作为输入，或选择 DLSSG 或 Flip Meter 作为输出，然后在其设置中开启重投影\n- 第一人称游戏中使用鼠标效果最佳\n- 手柄和第三人称需要游戏相机，主要是虚幻引擎游戏\n- 如有可能，请禁用游戏中的任何鼠标/相机平滑\n";
+    table[static_cast<int>(LK::UI_Unmoved_image)] = "未移动的图像";
+    table[static_cast<int>(LK::UI_Edge_fill)] = "边缘填充";
+    table[static_cast<int>(LK::UI_Edge_blend)] = "边缘混合";
+    table[static_cast<int>(LK::UI_V_Sync_Through)] = "通过垂直同步";
 }

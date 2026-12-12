@@ -1731,6 +1731,11 @@ enum class LK {
     UI_Game_camera_search_found_in_use,
     UI_Game_camera_search_not_found_s,
     UI_Game_camera_search_off_s,
+    UI_Moves_the_finished_image_to_where_the_camera_looks_right_now_2,
+    UI_Unmoved_image,
+    UI_Edge_fill,
+    UI_Edge_blend,
+    UI_V_Sync_Through,
     COUNT
 };
 
