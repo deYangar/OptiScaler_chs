@@ -1572,5 +1572,7 @@
  "Unmoved image": "UI_Unmoved_image",
  "Edge fill": "UI_Edge_fill",
  "Edge blend": "UI_Edge_blend",
- "V-Sync Through": "UI_V_Sync_Through"
+ "V-Sync Through": "UI_V_Sync_Through",
+ "LatencyFleX 1": "UI_LatencyFleX_1",
+ "LatencyFleX 1 mode": "UI_LatencyFleX_1_mode"
 }

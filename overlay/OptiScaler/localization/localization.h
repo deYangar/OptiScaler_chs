@@ -1736,6 +1736,8 @@ enum class LK {
     UI_Edge_fill,
     UI_Edge_blend,
     UI_V_Sync_Through,
+    UI_LatencyFleX_1,
+    UI_LatencyFleX_1_mode,
     COUNT
 };
 

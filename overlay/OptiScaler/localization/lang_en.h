@@ -1742,4 +1742,6 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_Edge_fill)] = "Edge fill";
     table[static_cast<int>(LK::UI_Edge_blend)] = "Edge blend";
     table[static_cast<int>(LK::UI_V_Sync_Through)] = "V-Sync Through";
+    table[static_cast<int>(LK::UI_LatencyFleX_1)] = "LatencyFleX 1";
+    table[static_cast<int>(LK::UI_LatencyFleX_1_mode)] = "LatencyFleX 1 mode";
 }

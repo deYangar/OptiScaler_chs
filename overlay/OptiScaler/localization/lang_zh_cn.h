@@ -1754,4 +1754,6 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Edge_fill)] = "边缘填充";
     table[static_cast<int>(LK::UI_Edge_blend)] = "边缘混合";
     table[static_cast<int>(LK::UI_V_Sync_Through)] = "通过垂直同步";
+    table[static_cast<int>(LK::UI_LatencyFleX_1)] = "LatencyFleX 1";
+    table[static_cast<int>(LK::UI_LatencyFleX_1_mode)] = "LatencyFleX 1 模式";
 }
