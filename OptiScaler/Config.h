@@ -226,7 +226,7 @@ enum class ForceReflex : uint32_t
     Count
 };
 
-enum class LFXMode : uint32_t
+enum class LFX1Mode : uint32_t
 {
     Conservative,
     Aggressive,
@@ -250,7 +250,7 @@ enum class LowLatencyMode : uint32_t
 {
     None,
     Auto,
-    LatencyFlex,
+    LatencyFlex1, // The original LatencyFleX
     AntiLag2,
     XeLL,
     AntiLagVk,
@@ -417,7 +417,6 @@ class Config
     CustomOptional<std::wstring, NoDefault> NvngxPath;
     CustomOptional<std::wstring, NoDefault> NVNGX_DLSS_Library;
     CustomOptional<std::wstring, NoDefault> DLSSFeaturePath;
-    CustomOptional<std::wstring, NoDefault> NvapiDllPath;
 
     // Sharpness
     CustomOptional<SharpenShader> SharpnessShader { SharpenShader::RCAS };
@@ -579,7 +578,6 @@ class Config
     CustomOptional<bool> MipmapBiasOverrideAll { false };
 
     CustomOptional<int, NoDefault> AnisotropyOverride; // disabled by default
-    CustomOptional<bool> OverrideShaderSampler { true };
     CustomOptional<bool> AnisotropyModifyComp { true };
     CustomOptional<bool> AnisotropyModifyMinMax { true };
     CustomOptional<bool> AnisotropySkipPointFilter { true };
@@ -686,8 +684,7 @@ class Config
     CustomOptional<bool, SoftDefault> DxgiSpoofing { true };
     CustomOptional<bool> DxgiFactoryWrapping { false };
     CustomOptional<bool, SoftDefault> StreamlineSpoofing { true };
-    CustomOptional<std::string, NoDefault> DxgiBlacklist; // disabled by default
-    CustomOptional<int, NoDefault> DxgiVRAM;              // disabled by default
+    CustomOptional<int, NoDefault> DxgiVRAM; // disabled by default
     CustomOptional<bool, SoftDefault> VulkanSpoofing { false };
     CustomOptional<bool, SoftDefault> VulkanExtensionSpoofing { false };
     CustomOptional<int, NoDefault> VulkanVRAM; // disabled by default
@@ -707,7 +704,6 @@ class Config
     CustomOptional<std::wstring, NoDefault> PluginPath;
     CustomOptional<bool> LoadSpecialK { false };
     CustomOptional<bool> LoadReShade { false };
-    CustomOptional<bool> LoadCustomAmdxc64OnRdna2 { false };
     CustomOptional<bool> LoadAsiPlugins { false };
     CustomOptional<int> LateAsiPluginsDelay { 30 };
 
@@ -737,8 +733,6 @@ class Config
     // Unset (auto) follows the game's DLSSG state when FG Input is DLSSG, use IsFGEnabled() to read
     CustomOptional<bool, SoftDefault> FGEnabled { false };
     CustomOptional<bool> FGUseMutexForSwapchain { true };
-    CustomOptional<bool> FGMakeMVCopy { true };
-    CustomOptional<bool> FGMakeDepthCopy { true };
     CustomOptional<bool> FGResourceFlip { false };
     CustomOptional<bool> FGResourceFlipOffset { false };
     CustomOptional<bool> FGHudlessFlip { false };
@@ -856,9 +850,7 @@ class Config
 
     // fakenvapi
     CustomOptional<bool, SoftDefault> UseFakenvapi { true };
-    CustomOptional<bool> ForceXeLL { false };
-    CustomOptional<bool> FN_ForceLatencyFlex { false };
-    CustomOptional<LFXMode> FN_LatencyFlexMode { LFXMode::Conservative };
+    CustomOptional<LFX1Mode> FN_LatencyFlex1Mode { LFX1Mode::Conservative };
     CustomOptional<ForceReflex> FN_ForceReflex { ForceReflex::InGame };
     CustomOptional<LowLatencyInput> LowLatencyInput { LowLatencyInput::Auto };
     CustomOptional<LowLatencyMode> LowLatencyOutput { LowLatencyMode::Auto };
