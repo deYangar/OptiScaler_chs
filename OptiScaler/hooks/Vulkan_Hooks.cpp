@@ -114,6 +114,40 @@ static std::atomic<uint32_t> _recreateRequests = 0;
 // The result that asked for it in the thread's last game present, see TakeRecreateRequest
 static thread_local VkResult _recreateResult = VK_SUCCESS;
 
+// Suboptimal presents of the FG output's swapchain in a row, and how many times the game was asked to recreate it
+static uint32_t _suboptimalPresents = 0;
+static uint32_t _goodPresents = 0;
+static uint32_t _suboptimalRecreates = 0;
+
+// The frames of a suboptimal swapchain can stay off the screen until it's recreated (Wine, after window changes like
+// the ones at launch). True when the game should be asked for it, but not forever when a new one doesn't help
+static bool NeedsSuboptimalRecreate(VkResult result)
+{
+    constexpr uint32_t PresentsToRecreate = 30;
+    constexpr uint32_t PresentsToForget = 300;
+    constexpr uint32_t MaxRecreates = 3;
+
+    if (result != VK_SUBOPTIMAL_KHR)
+    {
+        _suboptimalPresents = 0;
+
+        // The first presents of a new swapchain are fine even when it turns suboptimal after
+        if (result == VK_SUCCESS && ++_goodPresents >= PresentsToForget)
+            _suboptimalRecreates = 0;
+
+        return false;
+    }
+
+    _goodPresents = 0;
+
+    if (++_suboptimalPresents < PresentsToRecreate || _suboptimalRecreates >= MaxRecreates)
+        return false;
+
+    _suboptimalPresents = 0;
+    _suboptimalRecreates++;
+    return true;
+}
+
 // Games that didn't recreate it after this many suboptimal presents ignore those
 static constexpr uint32_t SuboptimalRequests = 30;
 
@@ -728,7 +762,7 @@ static IFGFeature_Vk* CreateFGFeature()
             Config::Instance()->FGNvngxReplacement.set_volatile_value(FGNvngxReplacement::None);
             state.activeFgNvngx = Config::Instance()->FGNvngxReplacement.value_or_default();
         }
-        else if (StreamlineProxy::InitWithVulkan())
+        else if (DLSSG_Vk::InitStreamline())
             state.currentVkFG = new DLSSG_Vk();
         else
             LOG_ERROR("Can't init Streamline, DLSSG won't be available");
@@ -1013,7 +1047,9 @@ static void hkvkDestroyDevice(VkDevice device, const VkAllocationCallbacks* pAll
     {
         MenuOverlayVk::ReleaseDevice(device);
         ExactSwapchain_Vk::ReleaseDevice(device);
-        DeferredRelease::ReleaseOwner((uint64_t) device);
+
+        if (auto fg = State::Instance().currentVkFG; fg != nullptr && fg->Device() == device)
+            fg->OnDeviceDestroyed();
 
         {
             std::scoped_lock lock(_hookedDevicesMutex);
@@ -1042,6 +1078,10 @@ static void hkvkDestroyDevice(VkDevice device, const VkAllocationCallbacks* pAll
         FfxApiVkDeviceDestroyed(device);
         FSR2VkDeviceDestroyed(device);
         XeSSVkDeviceDestroyed(device);
+
+        // After everything that can still enqueue its objects, they would be destroyed on a later device with the same
+        // address
+        DeferredRelease::ReleaseOwner((uint64_t) device);
 
         {
             std::scoped_lock lock(_dxgiMutex);
@@ -1511,6 +1551,13 @@ static VkResult hkvkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* pPres
 
         _recreateResult = result;
     }
+    else if (fgPresent && NeedsSuboptimalRecreate(result))
+    {
+        LOG_INFO("The FG swapchain stays suboptimal, returning out of date to get it recreated, request {}",
+                 _suboptimalRecreates);
+        result = VK_ERROR_OUT_OF_DATE_KHR;
+        _recreateResult = result;
+    }
 
     // Same for dxvk/vkd3d-proton, they recreate their swapchain on suboptimal
     if (dxgiRecreate && result == VK_SUCCESS)
@@ -1570,6 +1617,13 @@ static VkResult hkvkCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateI
         // Menu blur copies the swapchain image
         if (Config::Instance()->OverlayMenu.value_or_default())
             usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+
+        // Menu is drawn on a UNORM copy of sRGB images and copied back
+        if (Config::Instance()->OverlayMenu.value_or_default() &&
+            IFGFeature_Vk::WithoutSrgb(pCreateInfo->imageFormat) != pCreateInfo->imageFormat)
+        {
+            usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        }
 
         // ExactSwapchain_Vk copies to the swapchain's images when there are too many of them
         if (exactImageCount)
