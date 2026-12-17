@@ -1738,6 +1738,8 @@ enum class LK {
     UI_V_Sync_Through,
     UI_LatencyFleX_1,
     UI_LatencyFleX_1_mode,
+    UI_Auto_dx,
+    UI_Open_Wiki_n_s,
     COUNT
 };
 

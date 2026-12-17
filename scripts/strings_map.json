@@ -1574,5 +1574,7 @@
  "Edge blend": "UI_Edge_blend",
  "V-Sync Through": "UI_V_Sync_Through",
  "LatencyFleX 1": "UI_LatencyFleX_1",
- "LatencyFleX 1 mode": "UI_LatencyFleX_1_mode"
+ "LatencyFleX 1 mode": "UI_LatencyFleX_1_mode",
+ "Auto (%dx)": "UI_Auto_dx",
+ "Open Wiki\\n%s": "UI_Open_Wiki_n_s"
 }
