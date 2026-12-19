@@ -1740,6 +1740,15 @@ enum class LK {
     UI_LatencyFleX_1_mode,
     UI_Auto_dx,
     UI_Open_Wiki_n_s,
+    UI_FG_Overlap_experimental,
+    UI_Not_available_with_NVIDIA_s_own_DLSSG_pick_an_FG_Nvngx_Repla,
+    UI_Not_available_with_this_FG_Nvngx_Replacement,
+    UI_Not_available_while_the_reprojection_is_on,
+    UI_Safe_3X_and_up,
+    UI_Aggressive_2X_too,
+    UI_Max_overlapped_frames,
+    UI_No_limit,
+    UI_Inputs_are_copied_by_OptiScaler_uses_more_VRAM,
     COUNT
 };
 

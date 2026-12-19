@@ -1576,5 +1576,14 @@
  "LatencyFleX 1": "UI_LatencyFleX_1",
  "LatencyFleX 1 mode": "UI_LatencyFleX_1_mode",
  "Auto (%dx)": "UI_Auto_dx",
- "Open Wiki\\n%s": "UI_Open_Wiki_n_s"
+ "Open Wiki\\n%s": "UI_Open_Wiki_n_s",
+ "FG Overlap (experimental)": "UI_FG_Overlap_experimental",
+ "Not available with NVIDIA's own DLSSG, pick an FG Nvngx Replacement": "UI_Not_available_with_NVIDIA_s_own_DLSSG_pick_an_FG_Nvngx_Repla",
+ "Not available with this FG Nvngx Replacement": "UI_Not_available_with_this_FG_Nvngx_Replacement",
+ "Not available while the reprojection is on": "UI_Not_available_while_the_reprojection_is_on",
+ "Safe (3X and up)": "UI_Safe_3X_and_up",
+ "Aggressive (2X too)": "UI_Aggressive_2X_too",
+ "Max overlapped frames": "UI_Max_overlapped_frames",
+ "No limit": "UI_No_limit",
+ "Inputs are copied by OptiScaler (uses more VRAM)": "UI_Inputs_are_copied_by_OptiScaler_uses_more_VRAM"
 }

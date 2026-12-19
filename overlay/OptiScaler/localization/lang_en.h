@@ -1746,4 +1746,13 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_LatencyFleX_1_mode)] = "LatencyFleX 1 mode";
     table[static_cast<int>(LK::UI_Auto_dx)] = "Auto (%dx)";
     table[static_cast<int>(LK::UI_Open_Wiki_n_s)] = "Open Wiki\n%s";
+    table[static_cast<int>(LK::UI_FG_Overlap_experimental)] = "FG Overlap (experimental)";
+    table[static_cast<int>(LK::UI_Not_available_with_NVIDIA_s_own_DLSSG_pick_an_FG_Nvngx_Repla)] = "Not available with NVIDIA's own DLSSG, pick an FG Nvngx Replacement";
+    table[static_cast<int>(LK::UI_Not_available_with_this_FG_Nvngx_Replacement)] = "Not available with this FG Nvngx Replacement";
+    table[static_cast<int>(LK::UI_Not_available_while_the_reprojection_is_on)] = "Not available while the reprojection is on";
+    table[static_cast<int>(LK::UI_Safe_3X_and_up)] = "Safe (3X and up)";
+    table[static_cast<int>(LK::UI_Aggressive_2X_too)] = "Aggressive (2X too)";
+    table[static_cast<int>(LK::UI_Max_overlapped_frames)] = "Max overlapped frames";
+    table[static_cast<int>(LK::UI_No_limit)] = "No limit";
+    table[static_cast<int>(LK::UI_Inputs_are_copied_by_OptiScaler_uses_more_VRAM)] = "Inputs are copied by OptiScaler (uses more VRAM)";
 }

@@ -1758,4 +1758,13 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_LatencyFleX_1_mode)] = "LatencyFleX 1 模式";
     table[static_cast<int>(LK::UI_Auto_dx)] = "自动 (%dx)";
     table[static_cast<int>(LK::UI_Open_Wiki_n_s)] = "打开 Wiki\n%s";
+    table[static_cast<int>(LK::UI_FG_Overlap_experimental)] = "帧生成重叠（实验性）";
+    table[static_cast<int>(LK::UI_Not_available_with_NVIDIA_s_own_DLSSG_pick_an_FG_Nvngx_Repla)] = "NVIDIA 自带的 DLSSG 不可用，请选择一个 FG Nvngx 替换";
+    table[static_cast<int>(LK::UI_Not_available_with_this_FG_Nvngx_Replacement)] = "此 FG Nvngx 替换不可用";
+    table[static_cast<int>(LK::UI_Not_available_while_the_reprojection_is_on)] = "重投影开启时不可用";
+    table[static_cast<int>(LK::UI_Safe_3X_and_up)] = "安全（3X 及以上）";
+    table[static_cast<int>(LK::UI_Aggressive_2X_too)] = "激进（2X 也可）";
+    table[static_cast<int>(LK::UI_Max_overlapped_frames)] = "最大重叠帧数";
+    table[static_cast<int>(LK::UI_No_limit)] = "无限制";
+    table[static_cast<int>(LK::UI_Inputs_are_copied_by_OptiScaler_uses_more_VRAM)] = "输入由 OptiScaler 复制（占用更多显存）";
 }
