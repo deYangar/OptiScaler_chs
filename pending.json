@@ -1,11 +1,1 @@
-[
- "FG Overlap (experimental)",
- "Not available with NVIDIA's own DLSSG, pick an FG Nvngx Replacement",
- "Not available with this FG Nvngx Replacement",
- "Not available while the reprojection is on",
- "Safe (3X and up)",
- "Aggressive (2X too)",
- "Max overlapped frames",
- "No limit",
- "Inputs are copied by OptiScaler (uses more VRAM)"
-]
+[]
