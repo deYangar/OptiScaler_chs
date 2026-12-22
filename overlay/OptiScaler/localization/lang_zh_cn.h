@@ -1767,4 +1767,10 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Max_overlapped_frames)] = "最大重叠帧数";
     table[static_cast<int>(LK::UI_No_limit)] = "无限制";
     table[static_cast<int>(LK::UI_Inputs_are_copied_by_OptiScaler_uses_more_VRAM)] = "输入由 OptiScaler 复制（占用更多显存）";
+    table[static_cast<int>(LK::UI_n_zu_s_ux_u_ux_u)] = "\n#%zu %s，%ux%u -> %ux%u";
+    table[static_cast<int>(LK::UI_S_2f_ms_2)] = "，%.2f ms";
+    table[static_cast<int>(LK::UI_s_s_2f)] = "%s%s (%.2f)";
+    table[static_cast<int>(LK::UI_Upscalers_zu_2fms_avg_2fms)] = "超分辨率 (%zu)：%.2fms（平均：%.2fms）";
+    table[static_cast<int>(LK::UI_Upscaler_u_ux_u)] = "超分辨率 #%u，%ux%u";
+    table[static_cast<int>(LK::UI_Upscaler_u)] = "超分辨率 #%u";
 }

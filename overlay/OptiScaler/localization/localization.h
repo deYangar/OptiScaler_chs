@@ -1749,6 +1749,12 @@ enum class LK {
     UI_Max_overlapped_frames,
     UI_No_limit,
     UI_Inputs_are_copied_by_OptiScaler_uses_more_VRAM,
+    UI_n_zu_s_ux_u_ux_u,
+    UI_S_2f_ms_2,
+    UI_s_s_2f,
+    UI_Upscalers_zu_2fms_avg_2fms,
+    UI_Upscaler_u_ux_u,
+    UI_Upscaler_u,
     COUNT
 };
 
