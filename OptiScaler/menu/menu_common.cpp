@@ -3018,7 +3018,7 @@ void MenuCommon::UpdateFrameTimeAverages(RenderMenuContext& ctx)
         }
 
         float lastFT = static_cast<float>(state.frameTimes.empty() ? 0.0f : state.frameTimes.back());
-        float lastUT = static_cast<float>(state.upscaleTimes.empty() ? 0.0f : state.upscaleTimes.back());
+        float lastUT = static_cast<float>(state.LastUpscalerTime());
 
         if (!fgOutputPresentRate.TakeIntervals([](double ms) { gFrameTimes.Push(static_cast<float>(ms)); }))
             gFrameTimes.Push(lastFT);
@@ -3331,7 +3331,7 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             summed.frameTime += frameTime;
             summed.averageFrameTime += averageFrameTime;
             summed.lastFrameTime += state.frameTimes.empty() ? 0.0 : state.frameTimes.back();
-            summed.lastUpscalerTime += state.upscaleTimes.empty() ? 0.0 : state.upscaleTimes.back();
+            summed.lastUpscalerTime += state.LastUpscalerTime();
             summed.averageUpscalerTime += averageUpscalerFT;
             summedFrames++;
 
@@ -8533,21 +8533,13 @@ void MenuCommon::RenderOutputScalingSettings(RenderMenuContext& ctx)
             // clang-format off
                     std::vector<MenuOption<Scaler>> ds_options = {
                         { Scaler::FSR1, "FSR1",
-                            "Default option.\nGood enough image quality and very fast." },
+                            "Default option.\nThe fastest one, good enough up to a ratio of 2.0.\nBicubic is used above that." },
                         { Scaler::Bicubic, "Bicubic",
-                            "Fastest traditional option.\nProduces a very soft/blurry image, but might be okay for downscaling." },
-                        { Scaler::CatmullRom, "Catmull-Rom",
-                            "Designed primarily for downscaling.\nRetains good contrast with minimal artefacts, but softer than Lanczos." },
-                        { Scaler::Lanczos2, "Lanczos2",
-                            "Lighter and faster than Lanczos3.\nLess prone to ringing artefacts, but slightly blurrier." },
+                            "Smooth, without halos around edges.\nSofter than Lanczos3, but cheaper." },
                         { Scaler::Lanczos3, "Lanczos3",
-                            "Heavier version of Lanczos2.\nOffers the sharpest image, but is the most prone to ringing.\nConsidered the best along with Kaiser3." },
-                        { Scaler::Kaiser2, "Kaiser2",
-                            "Similar to Lanczos2.\nSmoother and less prone to artefacts than Lanczos, but slightly blurrier." },
-                        { Scaler::Kaiser3, "Kaiser3",
-                            "Similar to Lanczos3.\nFar less prone to artefacting than Lanczos3, but much heavier on the GPU.\nConsidered the best along with Lanczos3." },
+                            "The sharpest image, but also the heaviest on the GPU.\nCan have slight halos around edges." },
                         { Scaler::Magic, "MAGIC",
-                            "Specialised to prevent artifacts.\nEliminates harsh halos for a natural look, but can appear slightly soft." }
+                            "The softest image, but with the least moire.\nCheaper than Bicubic." }
                     };
             // clang-format on
 
@@ -11445,13 +11437,13 @@ void MenuCommon::RenderUpscalerTimeGraph(RenderMenuContext& ctx)
     // Combined time of all the active upscalers
     if (ctx.upscalers.size() > 1)
     {
-        ImGui::Text("Upscalers (%zu): %.2fms (avg: %.2fms)", ctx.upscalers.size(), state.upscaleTimes.back(),
+        ImGui::Text("Upscalers (%zu): %.2fms (avg: %.2fms)", ctx.upscalers.size(), state.LastUpscalerTime(),
                     averageUpscalerFT);
         ShowTooltip(UpscalerListTooltip(ctx.upscalers).c_str());
     }
     else
     {
-        ImGui::Text("Upscaler GPU time: %.2fms (avg: %.2fms)", state.upscaleTimes.back(), averageUpscalerFT);
+        ImGui::Text("Upscaler GPU time: %.2fms (avg: %.2fms)", state.LastUpscalerTime(), averageUpscalerFT);
     }
 
     PlotLinesWithRange(
@@ -11497,7 +11489,13 @@ void MenuCommon::RenderShaderTimes(RenderMenuContext& ctx)
     auto& state = ctx.state;
     auto& currentFeature = ctx.currentFeature;
 
-    if (!IsUpscalerActive(currentFeature) || state.detailedGpuTimes.empty())
+    std::vector<DetailedGpuTime> detailedTimes;
+    {
+        std::lock_guard lock(state.frameTimeMutex);
+        detailedTimes = state.detailedGpuTimes;
+    }
+
+    if (!IsUpscalerActive(currentFeature) || detailedTimes.empty())
         return;
 
     SectionTitle("Per shader GPU times");
@@ -11507,7 +11505,7 @@ void MenuCommon::RenderShaderTimes(RenderMenuContext& ctx)
         bool hasExtra = false;
         uint32_t lastInstance = 0;
 
-        for (auto& [name, time, includedInUpscalerTime, instance] : state.detailedGpuTimes)
+        for (auto& [name, time, includedInUpscalerTime, instance] : detailedTimes)
         {
             if (!includedInUpscalerTime)
             {
@@ -11552,7 +11550,7 @@ void MenuCommon::RenderShaderTimes(RenderMenuContext& ctx)
             ImGui::TextDisabled("Extra shaders:");
             ImGui::TableNextColumn();
             ImGui::TextDisabled("");
-            for (auto& [name, time, includedInUpscalerTime, instance] : state.detailedGpuTimes)
+            for (auto& [name, time, includedInUpscalerTime, instance] : detailedTimes)
             {
                 if (includedInUpscalerTime)
                     continue;
