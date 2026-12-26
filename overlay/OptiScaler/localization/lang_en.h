@@ -1761,4 +1761,11 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_Upscalers_zu_2fms_avg_2fms)] = "Upscalers (%zu): %.2fms (avg: %.2fms)";
     table[static_cast<int>(LK::UI_Upscaler_u_ux_u)] = "Upscaler #%u, %ux%u";
     table[static_cast<int>(LK::UI_Upscaler_u)] = "Upscaler #%u";
+    table[static_cast<int>(LK::UI_Limiter_preset_key_pressed_will_be_switching_preset)] = "Limiter preset key pressed, will be switching preset";
+    table[static_cast<int>(LK::UI_Limiters_s)] = "Limiters: %s";
+    table[static_cast<int>(LK::UI_TextureStrength)] = "##TextureStrength";
+    table[static_cast<int>(LK::UI_Texture_Strength)] = "Texture Strength";
+    table[static_cast<int>(LK::UI_Limiter_Preset)] = "Limiter Preset";
+    table[static_cast<int>(LK::UI_Strength_s)] = "Strength %s";
+    table[static_cast<int>(LK::UI_Show_Preset_Name)] = "Show Preset Name";
 }

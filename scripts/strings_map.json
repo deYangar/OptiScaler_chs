@@ -1591,5 +1591,12 @@
  "%s%s (%.2f)": "UI_s_s_2f",
  "Upscalers (%zu): %.2fms (avg: %.2fms)": "UI_Upscalers_zu_2fms_avg_2fms",
  "Upscaler #%u, %ux%u": "UI_Upscaler_u_ux_u",
- "Upscaler #%u": "UI_Upscaler_u"
+ "Upscaler #%u": "UI_Upscaler_u",
+ "Limiter preset key pressed, will be switching preset": "UI_Limiter_preset_key_pressed_will_be_switching_preset",
+ "Limiters: %s": "UI_Limiters_s",
+ "##TextureStrength": "UI_TextureStrength",
+ "Texture Strength": "UI_Texture_Strength",
+ "Limiter Preset": "UI_Limiter_Preset",
+ "Strength %s": "UI_Strength_s",
+ "Show Preset Name": "UI_Show_Preset_Name"
 }

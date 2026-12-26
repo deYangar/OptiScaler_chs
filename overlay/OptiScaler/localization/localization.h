@@ -1755,6 +1755,13 @@ enum class LK {
     UI_Upscalers_zu_2fms_avg_2fms,
     UI_Upscaler_u_ux_u,
     UI_Upscaler_u,
+    UI_Limiter_preset_key_pressed_will_be_switching_preset,
+    UI_Limiters_s,
+    UI_TextureStrength,
+    UI_Texture_Strength,
+    UI_Limiter_Preset,
+    UI_Strength_s,
+    UI_Show_Preset_Name,
     COUNT
 };
 

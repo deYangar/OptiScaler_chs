@@ -1773,4 +1773,11 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Upscalers_zu_2fms_avg_2fms)] = "超分辨率 (%zu)：%.2fms（平均：%.2fms）";
     table[static_cast<int>(LK::UI_Upscaler_u_ux_u)] = "超分辨率 #%u，%ux%u";
     table[static_cast<int>(LK::UI_Upscaler_u)] = "超分辨率 #%u";
+    table[static_cast<int>(LK::UI_Limiter_preset_key_pressed_will_be_switching_preset)] = "限制器预设键已按下，将切换预设";
+    table[static_cast<int>(LK::UI_Limiters_s)] = "限制器：%s";
+    table[static_cast<int>(LK::UI_TextureStrength)] = "##TextureStrength";
+    table[static_cast<int>(LK::UI_Texture_Strength)] = "纹理强度";
+    table[static_cast<int>(LK::UI_Limiter_Preset)] = "限制器预设";
+    table[static_cast<int>(LK::UI_Strength_s)] = "强度 %s";
+    table[static_cast<int>(LK::UI_Show_Preset_Name)] = "显示预设名称";
 }
