@@ -1,1 +1,9 @@
-[]
+[
+ "Limiter preset key pressed, will be switching preset",
+ "Limiters: %s",
+ "##TextureStrength",
+ "Texture Strength",
+ "Limiter Preset",
+ "Strength %s",
+ "Show Preset Name"
+]
