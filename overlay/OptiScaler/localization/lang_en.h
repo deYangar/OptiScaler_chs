@@ -1768,4 +1768,22 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_Limiter_Preset)] = "Limiter Preset";
     table[static_cast<int>(LK::UI_Strength_s)] = "Strength %s";
     table[static_cast<int>(LK::UI_Show_Preset_Name)] = "Show Preset Name";
+    table[static_cast<int>(LK::UI_vkd3d_proton_pacing_s_s)] = "vkd3d-proton pacing: %s, %s";
+    table[static_cast<int>(LK::UI_fixed_rate)] = "fixed rate";
+    table[static_cast<int>(LK::UI_smoothed_frame_time)] = "smoothed frame time";
+    table[static_cast<int>(LK::UI_held_by_the_compositor)] = "held by the compositor";
+    table[static_cast<int>(LK::UI_held_by_vkd3d_proton)] = "held by vkd3d-proton";
+    table[static_cast<int>(LK::UI_Driver_pacing_s_s)] = "Driver pacing: %s, %s";
+    table[static_cast<int>(LK::UI_hardware_flip_queue)] = "hardware flip queue";
+    table[static_cast<int>(LK::UI_driver_timer)] = "driver timer";
+    table[static_cast<int>(LK::UI_Uneven_by_2f_ms)] = "Uneven by %.2f ms";
+    table[static_cast<int>(LK::UI_Driver_pacing_refused_paced_by_OptiScaler_d)] = "Driver pacing: refused, paced by OptiScaler (%d)";
+    table[static_cast<int>(LK::UI_Frame_pacing_is_disabled_in_the_driver_or_not_supported)] = "Frame pacing is disabled in the driver or not supported.";
+    table[static_cast<int>(LK::UI_Too_many_generated_frames_for_the_driver)] = "Too many generated frames for the driver.";
+    table[static_cast<int>(LK::UI_The_driver_doesn_t_support_the_pacing_mode)] = "The driver doesn't support the pacing mode.";
+    table[static_cast<int>(LK::UI_Another_app_is_using_the_driver_s_pacing_only_one_per_GPU_ca)] = "Another app is using the driver's pacing, only one per GPU can.";
+    table[static_cast<int>(LK::UI_Driver_pacing_refused_paced_by_OptiScaler_08X_status_u)] = "Driver pacing: refused, paced by OptiScaler (%08X, status %u)";
+    table[static_cast<int>(LK::UI_Also_shows_for_a_moment_after_the_settings_change)] = "Also shows for a moment after the settings change";
+    table[static_cast<int>(LK::UI_Flip_metering_is_disabled_in_the_driver_or_not_supported)] = "Flip metering is disabled in the driver or not supported.";
+    table[static_cast<int>(LK::UI_Another_app_is_using_the_driver_s_flip_metering_only_one_per)] = "Another app is using the driver's flip metering, only one per GPU can.";
 }

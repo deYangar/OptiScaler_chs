@@ -1780,4 +1780,22 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Limiter_Preset)] = "限制器预设";
     table[static_cast<int>(LK::UI_Strength_s)] = "强度 %s";
     table[static_cast<int>(LK::UI_Show_Preset_Name)] = "显示预设名称";
+    table[static_cast<int>(LK::UI_vkd3d_proton_pacing_s_s)] = "vkd3d-proton 节奏控制：%s，%s";
+    table[static_cast<int>(LK::UI_fixed_rate)] = "固定速率";
+    table[static_cast<int>(LK::UI_smoothed_frame_time)] = "平滑帧时间";
+    table[static_cast<int>(LK::UI_held_by_the_compositor)] = "由合成器控制";
+    table[static_cast<int>(LK::UI_held_by_vkd3d_proton)] = "由 vkd3d-proton 控制";
+    table[static_cast<int>(LK::UI_Driver_pacing_s_s)] = "驱动节奏控制：%s，%s";
+    table[static_cast<int>(LK::UI_hardware_flip_queue)] = "硬件翻转队列";
+    table[static_cast<int>(LK::UI_driver_timer)] = "驱动计时器";
+    table[static_cast<int>(LK::UI_Uneven_by_2f_ms)] = "不均匀，偏差 %.2f ms";
+    table[static_cast<int>(LK::UI_Driver_pacing_refused_paced_by_OptiScaler_d)] = "驱动节奏控制：已拒绝，由 OptiScaler 控制节奏（%d）";
+    table[static_cast<int>(LK::UI_Frame_pacing_is_disabled_in_the_driver_or_not_supported)] = "驱动中帧节奏控制已禁用或不受支持。";
+    table[static_cast<int>(LK::UI_Too_many_generated_frames_for_the_driver)] = "生成的帧数对驱动来说过多。";
+    table[static_cast<int>(LK::UI_The_driver_doesn_t_support_the_pacing_mode)] = "驱动不支持该节奏控制模式。";
+    table[static_cast<int>(LK::UI_Another_app_is_using_the_driver_s_pacing_only_one_per_GPU_ca)] = "另一个应用正在使用驱动的节奏控制，每个 GPU 只能有一个。";
+    table[static_cast<int>(LK::UI_Driver_pacing_refused_paced_by_OptiScaler_08X_status_u)] = "驱动节奏控制：已拒绝，由 OptiScaler 控制节奏（%08X，状态 %u）";
+    table[static_cast<int>(LK::UI_Also_shows_for_a_moment_after_the_settings_change)] = "设置更改后也会短暂显示";
+    table[static_cast<int>(LK::UI_Flip_metering_is_disabled_in_the_driver_or_not_supported)] = "驱动中翻转计量已禁用或不受支持。";
+    table[static_cast<int>(LK::UI_Another_app_is_using_the_driver_s_flip_metering_only_one_per)] = "另一个应用正在使用驱动的翻转计量，每个 GPU 只能有一个。";
 }
