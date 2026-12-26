@@ -1786,4 +1786,5 @@ inline void InitEnglishTable(std::unordered_map<int, const char*>& table) {
     table[static_cast<int>(LK::UI_Also_shows_for_a_moment_after_the_settings_change)] = "Also shows for a moment after the settings change";
     table[static_cast<int>(LK::UI_Flip_metering_is_disabled_in_the_driver_or_not_supported)] = "Flip metering is disabled in the driver or not supported.";
     table[static_cast<int>(LK::UI_Another_app_is_using_the_driver_s_flip_metering_only_one_per)] = "Another app is using the driver's flip metering, only one per GPU can.";
+    table[static_cast<int>(LK::UI_Fullscreen_Menu_Detection)] = "Fullscreen Menu Detection";
 }

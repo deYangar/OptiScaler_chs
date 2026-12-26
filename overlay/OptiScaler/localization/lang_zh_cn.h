@@ -1798,4 +1798,5 @@ inline void InitChineseSimplifiedTable(std::unordered_map<int, const char*>& tab
     table[static_cast<int>(LK::UI_Also_shows_for_a_moment_after_the_settings_change)] = "设置更改后也会短暂显示";
     table[static_cast<int>(LK::UI_Flip_metering_is_disabled_in_the_driver_or_not_supported)] = "驱动中翻转计量已禁用或不受支持。";
     table[static_cast<int>(LK::UI_Another_app_is_using_the_driver_s_flip_metering_only_one_per)] = "另一个应用正在使用驱动的翻转计量，每个 GPU 只能有一个。";
+    table[static_cast<int>(LK::UI_Fullscreen_Menu_Detection)] = "全屏菜单检测";
 }

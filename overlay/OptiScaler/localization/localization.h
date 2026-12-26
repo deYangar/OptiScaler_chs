@@ -1780,6 +1780,7 @@ enum class LK {
     UI_Also_shows_for_a_moment_after_the_settings_change,
     UI_Flip_metering_is_disabled_in_the_driver_or_not_supported,
     UI_Another_app_is_using_the_driver_s_flip_metering_only_one_per,
+    UI_Fullscreen_Menu_Detection,
     COUNT
 };
 
