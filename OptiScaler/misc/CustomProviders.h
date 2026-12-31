@@ -22,8 +22,8 @@
 // The dll can have any name. When the folder has more dlls, like ones the dll loads itself, the standard name of the
 // kind is used (amd_fidelityfx_upscaler_dx12.dll, nvngx.dll...), else the first one with the kind's entry points, else
 // the first one. A Vulkan FFX dll other than amd_fidelityfx_vk.dll takes the V2 backend type of FFX SDK 2.x.
-// What a provider that runs on Vulkan needs from the game's device is in vulkan_requirements.ini next to the dll, see
-// CustomVulkan.h.
+// What a provider needs from the game's Vulkan device, or from vkd3d-proton's, is in vulkan_requirements.ini next to
+// the dll. For an ASI plugin it's <plugin>.vulkan_requirements.ini next to the asi. See CustomVulkan.h.
 namespace CustomProviders
 {
 // Same values as OptiProviderKind
@@ -160,6 +160,7 @@ struct PluginProvider
     Kind kind;
     OptiGetProcFn getProc;
     void* userData;
+    std::string plugin; // The ASI plugin, empty when a custom provider's dll registered it
 };
 
 inline std::mutex pluginMutex;
@@ -252,6 +253,24 @@ inline bool RunsOnVulkan(const std::string& name, Kind kind)
     }
 }
 
+// Whether the name's provider of that kind runs on D3D12 devices
+inline bool RunsOnD3D12(const std::string& name, Kind kind)
+{
+    switch (kind)
+    {
+    case Kind::Ffx:
+    case Kind::FfxFg:
+        return Has(name, kind);
+    case Kind::Dlss:
+    case Kind::Dlssd:
+        return HasExport(name, kind, "NVSDK_NGX_D3D12_CreateFeature");
+    case Kind::Dlssg:
+        return HasExport(name, kind, "NVSDK_NGX_D3D12_Init");
+    default:
+        return false;
+    }
+}
+
 // Exports of the name's kind, a plugin's first, then the folder's dll. Empty when there are none.
 inline Exports Load(const std::string& name, Kind kind)
 {
@@ -284,7 +303,7 @@ inline Exports Load(const std::string& name, Kind kind)
 
     // Folder name is the plugin name, the dlls themselves mostly have the standard names
     PluginApi::InitPlugin(dll, (PFN_OptiPluginInit) KernelBaseProxy::GetProcAddress_()(dll, OPTI_PLUGIN_INIT_NAME),
-                          name);
+                          name, (OptiProviderKind) kind);
 
     return { .dll = dll, .path = path };
 }
@@ -416,7 +435,8 @@ inline void ResolveAll()
 }
 
 // From the plugin API, a plugin's name replaces a folder with the same name
-inline bool Register(const std::string& name, Kind kind, OptiGetProcFn getProc, void* userData)
+inline bool Register(const std::string& name, Kind kind, OptiGetProcFn getProc, void* userData,
+                     const std::string& plugin)
 {
     if (name.empty() || kind >= Kind::Count || getProc == nullptr)
         return false;
@@ -433,7 +453,7 @@ inline bool Register(const std::string& name, Kind kind, OptiGetProcFn getProc, 
             return false;
         }
 
-        pluginProviders.push_back({ name, kind, getProc, userData });
+        pluginProviders.push_back({ name, kind, getProc, userData, plugin });
     }
 
     LOG_INFO("Registered custom {} ({})", name, wstring_to_string(Info(kind).folder));

@@ -302,19 +302,21 @@ static thread_local bool _inFGCall = false;
 
 struct ScopedFGCall
 {
-    ScopedFGCall() { _inFGCall = true; }
-    ~ScopedFGCall() { _inFGCall = false; }
+    ScopedFGCall() : previous(_inFGCall) { _inFGCall = true; }
+    ~ScopedFGCall() { _inFGCall = previous; }
+
+  private:
+    bool previous;
 };
 
 // FFX's and Streamline's swapchains call the driver through these hooks, those go straight to it.
 // Streamline's DLSSG also presents the generated frames from its own thread.
 static bool FromFGOutput(void* returnAddress)
 {
-    if (_inFGCall)
+    if (_inFGCall || StreamlineProxy::IsOwnCallOnCurrentThread())
         return true;
 
-    auto& state = State::Instance();
-    return state.optiSlInterposer != nullptr && state.IsOptiStreamlineModule(Util::GetCallerModule(returnAddress));
+    return State::Instance().IsExclusiveOptiStreamlineModule(Util::GetCallerModule(returnAddress));
 }
 
 // FG outputs present the real and the generated frames through this
@@ -405,18 +407,6 @@ static bool ForgetPassThroughSwapchain(VkDevice device, VkSwapchainKHR swapchain
 {
     std::scoped_lock lock(_passThroughSwapchainsMutex);
     return std::erase(_passThroughSwapchains, std::pair(device, swapchain)) > 0;
-}
-
-// OptiScaler's Streamline calls the driver's swapchain functions directly. Overlays like RTSS hook the same ones on top
-// of OptiScaler, through them its calls, also those from its own present thread, would look like the game's.
-static PFN_vkVoidFunction StreamlineSwapchainFunction(const char* pName, void* returnAddress)
-{
-    auto func = VulkanHooks::OriginalSwapchainFunction(pName);
-
-    if (func == nullptr || !State::Instance().IsOptiStreamlineModule(Util::GetCallerModule(returnAddress)))
-        return nullptr;
-
-    return func;
 }
 
 // VK_NV_low_latency2's sleep signals a timeline semaphore
@@ -576,6 +566,38 @@ static VkResult hkvkWaitForPresentKHR(VkDevice device, VkSwapchainKHR swapchain,
 static VkResult hkvkWaitForPresent2KHR(VkDevice device, VkSwapchainKHR swapchain,
                                        const VkPresentWait2InfoKHR* pPresentWait2Info);
 
+// Streamline may cache these pointers before its plugin becomes shared with the game.
+// Bypass overlay detours but decide ownership at invocation, not at proc-address lookup.
+static PFN_vkVoidFunction StreamlineSwapchainFunction(const char* pName, void* returnAddress)
+{
+    if (VulkanHooks::OriginalSwapchainFunction(pName) == nullptr ||
+        (!StreamlineProxy::IsOwnCallOnCurrentThread() &&
+         !State::Instance().IsOptiStreamlineModule(Util::GetCallerModule(returnAddress))))
+    {
+        return nullptr;
+    }
+
+    if (std::strcmp(pName, "vkCreateSwapchainKHR") == 0)
+        return (PFN_vkVoidFunction) hkvkCreateSwapchainKHR;
+
+    if (std::strcmp(pName, "vkDestroySwapchainKHR") == 0)
+        return (PFN_vkVoidFunction) hkvkDestroySwapchainKHR;
+
+    if (std::strcmp(pName, "vkGetSwapchainImagesKHR") == 0)
+        return (PFN_vkVoidFunction) hkvkGetSwapchainImagesKHR;
+
+    if (std::strcmp(pName, "vkAcquireNextImageKHR") == 0)
+        return (PFN_vkVoidFunction) hkvkAcquireNextImageKHR;
+
+    if (std::strcmp(pName, "vkQueuePresentKHR") == 0)
+        return (PFN_vkVoidFunction) hkvkQueuePresentKHR;
+
+    if (std::strcmp(pName, "vkSetHdrMetadataEXT") == 0)
+        return (PFN_vkVoidFunction) hkvkSetHdrMetadataEXT;
+
+    return nullptr;
+}
+
 // Swapchain calls coming from dxvk/vkd3d-proton's DXGI based modules
 // For those the menu is drawn on the DXGI swapchain instead
 static bool IsDxgiBackedCaller(void* returnAddress)
@@ -602,6 +624,17 @@ static bool IsDxgiBackedCaller(void* returnAddress)
     LOG_DEBUG("Swapchain caller: {}, DXGI backed: {}", name, lastResult);
 
     return lastResult;
+}
+
+static bool IsVkd3dCaller(void* returnAddress)
+{
+    if (!IsDxgiBackedCaller(returnAddress))
+        return false;
+
+    auto name = Util::WhoIsTheCaller(returnAddress);
+    to_lower_in_place(name);
+
+    return name == "d3d12.dll" || name == "d3d12core.dll";
 }
 
 // The game's low latency calls go to the low latency inputs, nullptr for the other functions. dxvk and vkd3d-proton
@@ -1071,7 +1104,7 @@ static VkResult hkvkCreateInstance(const VkInstanceCreateInfo* pCreateInfo, cons
     if (!State::Instance().vulkanSkipHooks && !State::Instance().creatingD3DDevice &&
         !StreamlineProxy::IsInitializing() && !IsDxgiBackedCaller(_ReturnAddress()))
     {
-        if (const auto customs = CustomVulkan::Providers(); !customs.empty())
+        if (const auto customs = CustomVulkan::Providers(API::Vulkan); !customs.empty())
             customsAdded =
                 AddCustomRequirements(customs, localCreateInfo, customAppInfo, customExtensions, customExtensionNames);
     }
@@ -1253,6 +1286,9 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
     // for the feature struct below Vulkan 1.2.
     const bool gameDevice = !State::Instance().vulkanSkipHooks && !State::Instance().creatingD3DDevice &&
                             getPhysicalDeviceFeatures2 != nullptr && !IsDxgiBackedCaller(_ReturnAddress());
+    // Custom D3D12 providers can run on it through vkd3d-proton's interop
+    const bool vkd3dDevice =
+        !State::Instance().vulkanSkipHooks && getPhysicalDeviceFeatures2 != nullptr && IsVkd3dCaller(_ReturnAddress());
     const bool timelineSemaphoresSupported = gameDevice && fgFeatures.EnableTimelineSemaphores(physicalDevice);
 
     // Before spoofing, which drops the extensions it only pretends to have
@@ -1303,24 +1339,33 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
                                AddCalibratedTimestamps(physicalDevice, localCreateInfo, lfx2Extensions);
 
         // First with what every custom provider needs, then only the selected ones, then without
-        const auto customs = gameDevice ? CustomVulkan::Providers() : std::vector<CustomVulkan::Provider> {};
+        const auto customs = gameDevice    ? CustomVulkan::Providers(API::Vulkan)
+                             : vkd3dDevice ? CustomVulkan::Providers(API::DX12)
+                                           : std::vector<CustomVulkan::Provider> {};
         const auto createdInstance = GetCreatedInstance(physicalDeviceInstance);
         bool created = false;
 
-        const auto trackDevice = [&](const VkDeviceCreateInfo& createInfo, std::vector<CustomVulkan::SetState> sets)
+        // customInfo is null when the device was created without it
+        const auto trackDevice = [&](const VkDeviceCreateInfo& createInfo,
+                                     const std::shared_ptr<const CustomVulkan::DeviceCreateInfo>& customInfo)
         {
+            auto sets = customInfo != nullptr ? customInfo->Sets() : std::vector<CustomVulkan::SetState> {};
+
             // Those that were left out can still find what they need on the device
             for (const auto& custom : customs)
             {
-                if (std::ranges::any_of(sets, [&custom](const auto& set)
-                                        { return set.provider == custom.name && set.kind == custom.kind; }))
-                {
+                if (std::ranges::any_of(sets, [&custom](const auto& set) { return set.owner == custom.owner; }))
                     continue;
-                }
 
                 const CustomVulkan::DeviceCreateInfo check(physicalDevice, createInfo, createdInstance,
                                                            getPhysicalDeviceFeatures2, { custom });
                 sets.append_range(check.RefusedSets());
+            }
+
+            if (vkd3dDevice)
+            {
+                CustomVulkan::InteropDeviceCreated(*pDevice, std::move(sets), customInfo);
+                return;
             }
 
             TrackGameDevice(physicalDeviceInstance, physicalDevice, *pDevice, &createInfo);
@@ -1337,17 +1382,17 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
             if (wanted.empty() || (onlySelected && wanted.size() == customs.size()))
                 break;
 
-            const CustomVulkan::DeviceCreateInfo customInfo(physicalDevice, localCreateInfo, createdInstance,
-                                                            getPhysicalDeviceFeatures2, wanted);
+            const auto customInfo = std::make_shared<const CustomVulkan::DeviceCreateInfo>(
+                physicalDevice, localCreateInfo, createdInstance, getPhysicalDeviceFeatures2, wanted);
 
-            if (!customInfo.Changes())
+            if (!customInfo->Changes())
                 break;
 
-            result = o_vkCreateDevice(physicalDevice, &customInfo.Info(), pAllocator, pDevice);
+            result = o_vkCreateDevice(physicalDevice, &customInfo->Info(), pAllocator, pDevice);
 
             if (result == VK_SUCCESS)
             {
-                trackDevice(customInfo.Info(), customInfo.Sets());
+                trackDevice(customInfo->Info(), customInfo);
                 created = true;
                 break;
             }
@@ -1369,8 +1414,8 @@ static VkResult hkvkCreateDevice(VkPhysicalDevice physicalDevice, const VkDevice
             result = o_vkCreateDevice(physicalDevice, &localCreateInfo, pAllocator, pDevice);
         }
 
-        if (result == VK_SUCCESS && gameDevice && !created)
-            trackDevice(localCreateInfo, {});
+        if (result == VK_SUCCESS && (gameDevice || vkd3dDevice) && !created)
+            trackDevice(localCreateInfo, nullptr);
     }
 
     if (result == VK_SUCCESS && !State::Instance().creatingD3DDevice &&
@@ -2110,11 +2155,17 @@ VALIDATE_HOOK(hkvkSetHdrMetadataEXT, PFN_vkSetHdrMetadataEXT)
 static void hkvkSetHdrMetadataEXT(VkDevice device, uint32_t swapchainCount, const VkSwapchainKHR* pSwapchains,
                                   const VkHdrMetadataEXT* pMetadata)
 {
+    if (FromFGOutput(_ReturnAddress()))
+    {
+        o_SetHdrMetadataEXT(device, swapchainCount, pSwapchains, pMetadata);
+        return;
+    }
+
     auto fg = State::Instance().currentVkFG;
 
     for (uint32_t i = 0; i < swapchainCount; i++)
     {
-        if (fg != nullptr && fg->OwnsSwapchain(pSwapchains[i]) && !FromFGOutput(_ReturnAddress()))
+        if (fg != nullptr && fg->OwnsSwapchain(pSwapchains[i]))
         {
             ScopedFGCall fgCall {};
             fg->SetHdrMetadata(device, pSwapchains[i], &pMetadata[i]);
